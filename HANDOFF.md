@@ -1,12 +1,12 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-01；无进行中任务。0.14.1 已发布：恢复状态提示移入内容区等待页、修复最小化恢复后窗口每次增高。待用户实机复验真实鼠标 / 快捷键 / 最小化恢复。当前正式版本 0.14.1；不自动启动真实交互宿主或操作用户 Explorer。
-本轮已完成“管理收藏与标签组”交互优化（拖拽排序 / 行尾删除 / 自定义目录输入），源码与 `.runtime/build/ExplorerTabs-dev` 已验证，尚未打包或发布。
+状态日期：2026-12-01；无进行中任务。0.15.0 已发布：“管理收藏与标签组”支持拖拽排序、组内行尾删除、自定义目录输入与从当前标签选择目录。待用户实机复验真实鼠标拖拽与弹窗观感。当前正式版本 0.15.0；不自动启动真实交互宿主或操作用户 Explorer。
+本轮已完成“管理收藏与标签组”交互优化并随 0.15.0 发布。
 
 
-源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（0.14.1）；Release https://github.com/zouv/explorer-tabs/releases/tag/v0.14.1（标签 `v0.14.1` 指向 eb7278f，上一正式版 v0.14.0 历史保留）。
+源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（0.15.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v0.15.0（标签 `v0.15.0` 指向 e6cd9f3，上一正式版 v0.14.1 历史保留）。
 
-最后验证：2026-12-01 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1193 项安全断言（核心 551、原生 63、跨进程 17、标签 UI 38、创建 UI 43、工作区 456、隔离打包 25），零警告 / 零错误；管理弹窗排序 / 行尾删除绘制 / 当前标签目录 / 目录输入由隐藏 UI 测试覆盖，真实鼠标拖拽与弹窗观感待用户复验。0.14.1 发布包与资产核验记录见 CHANGELOG。
+最后验证：2026-12-01 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1193 项安全断言（核心 551、原生 63、跨进程 17、标签 UI 38、创建 UI 43、工作区 456、隔离打包 25），零警告 / 零错误；管理弹窗排序 / 行尾删除绘制 / 当前标签目录 / 目录输入由隐藏 UI 测试覆盖，真实鼠标拖拽与弹窗观感待用户复验。0.15.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 均匹配。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
 - 2026-12-01 管理收藏与标签组：① 收藏目录 / 标签组 / 组内目录拖动排序是否符合预期，收藏与标签组菜单顺序是否同步；② 组内目录行尾 × 图标是否可见、点击删除是否顺手（已移除上移 / 下移 / 移除按钮）；③ “收藏目录…”与“添加 / 编辑目录”的目录弹窗（手输 / 浏览 / 从当前标签选择）是否可用；④ “删除收藏”文案。
