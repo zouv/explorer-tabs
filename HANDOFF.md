@@ -1,12 +1,15 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-11-19；无进行中任务。0.14.1 已发布：恢复状态提示移入内容区等待页、修复最小化恢复后窗口每次增高。待用户实机复验真实鼠标 / 快捷键 / 最小化恢复。当前正式版本 0.14.1；不自动启动真实交互宿主或操作用户 Explorer。
+状态日期：2026-12-01；无进行中任务。0.14.1 已发布：恢复状态提示移入内容区等待页、修复最小化恢复后窗口每次增高。待用户实机复验真实鼠标 / 快捷键 / 最小化恢复。当前正式版本 0.14.1；不自动启动真实交互宿主或操作用户 Explorer。
+本轮已完成“管理收藏与标签组”交互优化（拖拽排序 / 行尾删除 / 自定义目录输入），源码与 `.runtime/build/ExplorerTabs-dev` 已验证，尚未打包或发布。
+
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（0.14.1）；Release https://github.com/zouv/explorer-tabs/releases/tag/v0.14.1（标签 `v0.14.1` 指向 eb7278f，上一正式版 v0.14.0 历史保留）。
 
-最后验证：2026-11-19 发布前完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1182 项安全断言（核心 551、原生 63、跨进程 17、标签 UI 38、创建 UI 43、工作区 445、隔离打包 25），零警告 / 零错误；自建窗口探针复现「最小化→恢复每次 +7px（96 DPI）」，并验证应用内直接 SetWindowPos 校正后稳定为记录尺寸；`sh manager.sh package` 产出双 zip 并通过版本 / zip 全项校验；三个 Release 附件的远端 digest 与下载后 SHA-256 均匹配。未启动真实交互宿主，真实鼠标 / 快捷键 / 最小化恢复场景待用户复验。
+最后验证：2026-12-01 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1193 项安全断言（核心 551、原生 63、跨进程 17、标签 UI 38、创建 UI 43、工作区 456、隔离打包 25），零警告 / 零错误；管理弹窗排序 / 行尾删除绘制 / 当前标签目录 / 目录输入由隐藏 UI 测试覆盖，真实鼠标拖拽与弹窗观感待用户复验。0.14.1 发布包与资产核验记录见 CHANGELOG。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
+- 2026-12-01 管理收藏与标签组：① 收藏目录 / 标签组 / 组内目录拖动排序是否符合预期，收藏与标签组菜单顺序是否同步；② 组内目录行尾 × 图标是否可见、点击删除是否顺手（已移除上移 / 下移 / 移除按钮）；③ “收藏目录…”与“添加 / 编辑目录”的目录弹窗（手输 / 浏览 / 从当前标签选择）是否可用；④ “删除收藏”文案。
 - 2026-11-19 窗口尺寸（0.14.1）：反复用最小化按钮 / 全局快捷键最小化再回到前台，窗口高度应保持不变，不再逐次变长；任务栏最小化恢复同样应稳定。
 - 2026-11-19 三项交互（0.14.0）：① 会话 / 工具栏菜单打开后点击 Explorer 内容区域应自动关闭菜单，且该点击仍正常作用于 Explorer；② Ctrl+9 应跳到第 9 个标签、Ctrl+0 跳到最后一个；③ “管理收藏与标签组 → 标签组”可添加 / 编辑目录、改别名、上移下移与移除组内标签，保存后追加打开应反映新顺序。
 - 2026-11-19 恢复体验（0.14.0 + 未发布调整）：异常重启后点“重新打开上次会话”，状态应显示在内容区等待页（类似新建窗口）：当前目录 / 总数、Shell 未就绪原因与重试次数；可点“停止恢复”转为手动新建；停止 / 存在未打开目录时内容区保留结果页，点“关闭”返回标签。
@@ -15,6 +18,7 @@
 - 更早版本的菜单 / 弹窗 / DPI / 托盘 / 打包确认等观感项若仍有问题，直接在对话反馈，不新增人工回归文档。
 
 ## 本轮关键改动位置
+- 管理收藏与标签组（2026-12-01）：`LibraryManagerDialog` 的 `EnableReorder / MoveFavorite / MoveGroup / MoveGroupTab / DeleteColumnIndexAt / DrawGroupTabDelete / RemoveGroupTabAt`（删除列必须有空子项；普通列走 `DrawDefault`）；`DirectoryInputDialog`（手输 / 浏览 / `tabChoices` 当前标签下拉 + FolderTarget 规范化 + 存在校验）；`MainForm.ShowLibraryManagerAsync / ReadOpenTabDirectoriesAsync`；`MainForm.CreateLibraryMenu` 管理提示文案。
 - 最小化恢复增高：`MainForm.Resize` → `TrackWindowStateForRestore` → `ApplyNormalPlacementAfterRestore`（直接 SetWindowPos 到 `WindowPlacementTracker.NormalBounds`）；`CaptureWindowPlacement` 在校正期间跳过瞬态尺寸。
 - 菜单外部点击关闭：`MenuDismissMonitor`（WH_MOUSE_LL，仅可见菜单注册）→ `MainForm.RegisterMenuLifetime` 的 Opened/Closed/Disposed；关闭入口 `MainForm.DismissMenusOutside`（菜单 / 子菜单矩形外 `Close(AppClicked)`，不吞点击）。
 - 快捷键：`HostCommand.LastTab`、`HostShortcutCatalog.Defaults / Name / Upgrade`、`AppSettingsStore.Read` 旧配置补齐、`MainForm.ExecuteCommandAsync` 的 Ctrl+9 / Ctrl+0 映射。

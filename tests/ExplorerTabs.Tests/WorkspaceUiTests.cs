@@ -37,6 +37,11 @@ namespace ExplorerTabs.Tests
                 var one = Add(host, 1); var two = Add(host, 2); host.RenameTab(one, "资料 & 开发"); host.Activate(two, Bounds);
                 using (var form = WorkspaceForm(host, service, directory, store))
                 {
+                    var openTabRead = WorkspaceTask(form, "ReadOpenTabDirectoriesAsync");
+                    PumpTask(openTabRead);
+                    var openTabList = ((System.Collections.IEnumerable)openTabRead.GetType().GetProperty("Result")!.GetValue(openTabRead)!).Cast<object>().ToArray();
+                    Check(openTabList.Length == 2 && (string)openTabList[0].GetType().GetProperty("Directory")!.GetValue(openTabList[0])! == @"C:\Folder1",
+                        "library manager collects the currently open tab directories");
                     PumpTask(WorkspaceTask(form, "SaveSessionAsync", false));
                     Check(store.Saves == 1 && store.Value.LastSession!.ActiveIndex == 1 && store.Value.LastSession.Tabs[0].Alias == "资料 & 开发" && store.Value.LastSession.Tabs[1].Directory == @"C:\Folder2", "hidden host saves current paths, order, alias and active index");
                     PumpTask(WorkspaceTask(form, "SaveSessionAsync", true)); Check(store.Saves == 1, "unchanged automatic session does not rewrite workspace file");
@@ -569,6 +574,32 @@ namespace ExplorerTabs.Tests
                 Check(manager.DialogResult == DialogResult.OK && edited.Favorites.Count == 1 && edited.Groups.Count == 1 && sampleLibrary.Favorites.Count == 2,
                     "saving returns the edited library and leaves the live library untouched");
             }
+            var reorderLibrary = new WorkspaceLibrary
+            {
+                Favorites = sampleLibrary.Favorites.Select(f => f.Copy()).ToList(),
+                Groups = new List<SavedWorkspace>
+                {
+                    new SavedWorkspace { Name = "组一", Tabs = new List<WorkspaceTab> { new WorkspaceTab { Directory = @"C:\One" } } },
+                    new SavedWorkspace { Name = "组二", Tabs = new List<WorkspaceTab> { new WorkspaceTab { Directory = @"C:\Two" } } }
+                }
+            };
+            using (var manager = (Form)Activator.CreateInstance(managerType, reorderLibrary)!)
+            {
+                MakeHidden(manager);
+                var favoritesView = UiField<ListView>(manager, "favorites"); var groupsView = UiField<ListView>(manager, "groups");
+                Check(favoritesView.AllowDrop && groupsView.AllowDrop, "favorite and group lists accept drag reordering");
+                UiCall(manager, "MoveFavorite", 0, 1);
+                UiCall(manager, "MoveGroup", 0, 1);
+                Check(favoritesView.Items[0].Text == "项目" && favoritesView.Items[1].Text == "资料" &&
+                    groupsView.Items[0].Text == "组二" && groupsView.Items[1].Text == "组一" &&
+                    (bool)managerType.GetProperty("Dirty")!.GetValue(manager)!,
+                    "dragging favorites and groups reorders the working library and marks it dirty");
+                UiField<Button>(manager, "save").PerformClick();
+                var reordered = (WorkspaceLibrary)managerType.GetProperty("Result")!.GetValue(manager)!;
+                Check(manager.DialogResult == DialogResult.OK && reordered.Favorites[0].Name == "项目" &&
+                    reordered.Groups[0].Name == "组二" && reorderLibrary.Groups[0].Name == "组一",
+                    "saved drag order is returned for the favorite/group menus and leaves the live library untouched");
+            }
             using (var manager = (Form)Activator.CreateInstance(managerType, sampleLibrary)!)
             {
                 MakeHidden(manager);
@@ -613,18 +644,31 @@ namespace ExplorerTabs.Tests
                 var groupsView = UiField<ListView>(manager, "groups");
                 groupsView.Items[0].Selected = true;
                 var tabView = UiField<ListView>(manager, "groupTabs");
-                Check(tabView.Items.Count == 2 && tabView.Items[0].SubItems[1].Text == @"C:\One" && tabView.Items[1].SubItems[1].Text == @"C:\Two",
-                    "group editor lists the selected group's ordered directories");
+                Check(tabView.Items.Count == 2 && tabView.Items[0].SubItems[1].Text == @"C:\One" && tabView.Items[1].SubItems[1].Text == @"C:\Two" &&
+                    tabView.OwnerDraw && tabView.Columns.Count == 3 && tabView.Columns[2].Width >= 30 && tabView.AllowDrop &&
+                    tabView.Items[0].SubItems.Count == 3,
+                    "group editor lists ordered directories and exposes drag reorder plus a per-row delete icon column");
+                using (var bitmap = new Bitmap(tabView.Width, tabView.Height))
+                {
+                    tabView.DrawToBitmap(bitmap, tabView.ClientRectangle);
+                    var cell = tabView.Items[0].SubItems[2].Bounds; int colored = 0;
+                    for (int y = cell.Top + 2; y < cell.Bottom - 2; y++)
+                        for (int x = cell.Left + 2; x < cell.Right - 2; x++)
+                            if (bitmap.GetPixel(x, y).ToArgb() != Color.White.ToArgb()) colored++;
+                    Check(colored > 10, "group editor paints the per-row delete glyph in the last column");
+                }
                 tabView.Items[1].Selected = true;
-                Check(UiField<Button>(manager, "moveGroupTabUp").Enabled, "selected group entry can move up");
-                UiField<Button>(manager, "moveGroupTabUp").PerformClick();
+                UiCall(manager, "MoveGroupTab", 0, 1);
                 var editedGroup = (SavedWorkspace)groupsView.Items[0].Tag;
                 Check(editedGroup.Tabs[0].Directory == @"C:\Two" && editedGroup.Tabs[1].Directory == @"C:\One" && editedGroup.ActiveIndex == 1,
-                    "group editor reorders entries and keeps the active index on the same tab");
+                    "dragging a group entry reorders it and moves the active index to the same tab");
                 tabView.Items[0].Selected = true;
-                UiField<Button>(manager, "removeGroupTab").PerformClick();
-                Check(editedGroup.Tabs.Count == 1 && editedGroup.ActiveIndex == 0 && !UiField<Button>(manager, "removeGroupTab").Enabled,
-                    "group editor removes an entry while keeping at least one tab and a valid active index");
+                UiCall(manager, "RemoveGroupTabAt", 0);
+                Check(editedGroup.Tabs.Count == 1 && editedGroup.ActiveIndex == 0,
+                    "the per-row delete icon removes an entry while keeping at least one tab and a valid active index");
+                UiCall(manager, "RemoveGroupTabAt", 0);
+                Check(editedGroup.Tabs.Count == 1 && UiField<Label>(manager, "status").Text.Contains("至少保留 1 个"),
+                    "the last group entry cannot be deleted");
                 Check((bool)managerType.GetProperty("Dirty")!.GetValue(manager)!, "editing group content marks the manager dirty");
                 UiField<Button>(manager, "save").PerformClick();
                 var savedLibrary = (WorkspaceLibrary)managerType.GetProperty("Result")!.GetValue(manager)!;
@@ -632,6 +676,43 @@ namespace ExplorerTabs.Tests
                     savedLibrary.Groups[0].Tabs[0].Directory == @"C:\One" && sampleLibrary.Groups[0].Tabs.Count == 2,
                     "saving group edits returns the changed group and leaves the live library untouched");
             }
+            var inputType = Assembly.Load("ExplorerTabs").GetType("ExplorerTabs.App.DirectoryInputDialog", true)!;
+            var promptDirectory = Path.Combine(Path.GetTempPath(), "ExplorerTabs-dir-input-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(promptDirectory);
+            try
+            {
+                using (var input = (Form)Activator.CreateInstance(inputType, "收藏目录", "")!)
+                {
+                    MakeHidden(input);
+                    UiField<TextBox>(input, "path").Text = promptDirectory + Path.DirectorySeparatorChar;
+                    ((Button)input.AcceptButton!).PerformClick();
+                    Check(input.DialogResult == DialogResult.OK && (string)inputType.GetProperty("Directory")!.GetValue(input)! == promptDirectory,
+                        "directory prompt accepts a manually typed path and normalizes it");
+                }
+                using (var input = (Form)Activator.CreateInstance(inputType, "收藏目录", "")!)
+                {
+                    MakeHidden(input);
+                    UiField<TextBox>(input, "path").Text = Path.Combine(promptDirectory, "missing");
+                    ((Button)input.AcceptButton!).PerformClick();
+                    Check(input.DialogResult == DialogResult.None && UiField<Label>(input, "error").Text.Contains("不存在"),
+                        "directory prompt keeps invalid or missing directories inline");
+                }
+                var choiceType = Assembly.Load("ExplorerTabs").GetType("ExplorerTabs.App.TabDirectoryChoice", true)!;
+                var choices = Array.CreateInstance(choiceType, 1);
+                choices.SetValue(Activator.CreateInstance(choiceType, "当前标签", promptDirectory), 0);
+                using (var input = (Form)Activator.CreateInstance(inputType, "添加目录", "", choices)!)
+                {
+                    MakeHidden(input);
+                    var combo = UiField<ComboBox>(input, "tabChoices");
+                    Check(combo.Items.Count == 1, "directory prompt offers open tab directories when provided");
+                    combo.SelectedIndex = 0;
+                    Check(UiField<TextBox>(input, "path").Text == promptDirectory, "choosing an open tab fills the directory path");
+                    ((Button)input.AcceptButton!).PerformClick();
+                    Check(input.DialogResult == DialogResult.OK && (string)inputType.GetProperty("Directory")!.GetValue(input)! == promptDirectory,
+                        "directory prompt accepts an open tab directory");
+                }
+            }
+            finally { System.IO.Directory.Delete(promptDirectory); }
             using (var picker = CreatePicker())
             {
                 MakeHidden(picker); Check(!picker.ShowIcon && HasWindowRegion(picker), "picker dialog removes the inherited title-bar icon and applies a small rounded region");

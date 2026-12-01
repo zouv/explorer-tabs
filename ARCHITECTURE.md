@@ -11,7 +11,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 |---|---|---|
 | 新建 / 复制 / Shell ABI | MainForm.cs、TabStrip.cs、ExplorerCreation.cs、ShellExplorerBackend.cs、ShellInteropTests.cs、ResponsivenessTests.cs | 工作区库、UI 配色 |
 | 菜单 / 弹窗生命周期 | MainForm.WorkspaceUi.cs、MainForm.Chrome.cs、MainForm.GlobalHotkey.cs、MainForm.Commands.cs、MainForm.cs、MenuDismissMonitor.cs、LibraryManagerDialog.cs、WorkspaceUiTests.cs、MenuConsistencyTests.cs | Shell ABI 与原生恢复 |
-| 会话 / 常用目录 / 标签组 | MainForm.WorkspacePersistence.cs、MainForm.WorkspaceUi.cs、WorkspaceLibrary.cs、WorkspaceUiTests.cs | 原生恢复与 ABI |
+| 会话 / 常用目录 / 标签组 | MainForm.WorkspacePersistence.cs、MainForm.WorkspaceUi.cs、WorkspaceLibrary.cs、LibraryManagerDialog.cs、DirectoryInputDialog.cs、WorkspaceUiTests.cs | 原生恢复与 ABI |
 | 关闭 / 重开目录 | MainForm.Commands.cs、TabStrip.cs、HostController.cs、WindowClosing.cs、WorkspaceTests.cs、ResponsivenessTests.cs | TaskbarService、创建 ABI |
 | 搜索 / 命令 / 快捷键 | MainForm.Commands.cs、QuickPickerDialog.cs、TabKeyboardHook.cs、EmbeddedInputPolicy.cs、HostShortcuts.cs | 原生恢复、文档模板 |
 | 浏览器式窗框 / 图标工具栏 | MainForm.Chrome.cs、ModernControls.cs、MainForm.WorkspaceUi.cs、ChromeUiTests.cs | Shell ABI、恢复库 |
@@ -34,7 +34,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | src/ExplorerTabs.App/AboutDialog.cs | 应用介绍：嵌入图标、程序集版本、作者 @zouv、简短说明与关闭按钮；沿用 ShellDialog 边框 / 圆角 |
 | src/ExplorerTabs.App/MainForm.cs | 接管、激活、分离、创建、轮询、模态范围与 UI 状态同步；新建立即显示等待页并在失败 / 取消时恢复原活动窗口；在右侧新建只按锚点插入、使用默认目录而不复制来源；退出并保留窗口成功后清除已保存会话 |
 | src/ExplorerTabs.App/MainForm.WorkspaceUi.cs | 工具栏 / 加入 / 分离 / 收藏 / 会话菜单、共享能力判断 / 退出项 / 动态标题；“加入全部窗口”批量加入、快照直接打开、管理入口；菜单所有权 / 延后释放模态 scope、失效原窗口 / 显式重开会话自适应横条与 QueueUi；恢复进度 / 等待重试 / 停止 / 结果在内容区等待页 |
-| src/ExplorerTabs.App/LibraryManagerDialog.cs | “管理收藏与标签组”：收藏目录 / 标签组两页；左选标签组、右侧维护组内标签（添加目录、编辑目录、重命名别名、上移 / 下移 / 移除）并保持 1–100 与 ActiveIndex 合法；修改留在私有副本，保存或打开时由宿主统一校验持久化，取消丢弃 |
+| src/ExplorerTabs.App/LibraryManagerDialog.cs、DirectoryInputDialog.cs | “管理收藏与标签组”：收藏目录 / 标签组两页，两类列表与组内目录支持拖拽排序（库顺序即菜单顺序）；标签组右侧行尾 × 删除组内标签（保持 1–100 与 ActiveIndex 合法，删除列必须存在子项才触发 DrawSubItem）；“收藏目录…”与“添加 / 编辑目录”先弹 DirectoryInputDialog（手输绝对路径、系统选择器或从当前标签目录选择）；修改留在私有副本，保存或打开时由宿主统一校验持久化，取消丢弃 |
 | src/ExplorerTabs.App/MenuDismissMonitor.cs | 托管菜单打开期间安装 WH_MOUSE_LL 只读取点击坐标；点击菜单 / 子菜单外（含嵌入 Explorer）关闭菜单，不吞事件；非可见 probe 菜单不安装，失败降级为标准关闭 |
 | src/ExplorerTabs.App/MainForm.WorkspacePersistence.cs | 按标签数预算的有界串行目录捕获、完整会话保存、串行显式恢复（Shell 未就绪时可见等待与退避重试、可停止）、自动保存静默、退出独立 30 秒上限 |
 | src/ExplorerTabs.App/MainForm.Commands.cs | 精确关闭、150ms 目录等待、75ms 指定目标确认、读取前立即左邻聚焦 / 消失后清理重开栈、标签搜索、命令面板与路由 |
@@ -100,7 +100,8 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | HostShortcutPolicy.Handle | 物理 down/up 配对，repeat 不重触发，注入不消费；scope / create / switch / active 权限限制 |
 | MainForm.managedMenuCleanups / closedManagedMenus / disposingUi | 临时与持久标签菜单归宿主所有；Closed 下一 UI turn 释放 scope，临时菜单另 Dispose；持久标签菜单随按钮移除或宿主销毁才 Dispose，不执行迟到命令 / 恢复可见性 |
 | MainForm.ShowManagedMenuAtScreenPoint / CreateAppMenu / CreateAddWindowsMenu / AddExitMenuItems | 与锚点菜单共用模态 / 延后释放；关闭标签窗口与分离保留窗口明确区分；应用 / 托盘共用退出状态；加入候选仍按 Handle 去重并走身份校验，仅显示标题与动作 Tooltip |
-| LibraryManagerDialog | 接收 WorkspaceLibrary 私有副本，Dirty 标记未提交编辑；标签组页右侧编辑组内标签（目录 / 别名 / 顺序 / 移除）并同步 ActiveIndex，始终保留 1–100 个；保存或打开均返回 Result，打开同时返回 FavoriteToOpen / GroupToOpen；宿主先提交 Dirty 修改再排队打开，取消丢弃；弹窗不写盘、不操作 Explorer |
+| LibraryManagerDialog | 接收 WorkspaceLibrary 私有副本与当前标签目录快照（TabDirectoryChoice），Dirty 标记未提交编辑；收藏 / 标签组列表拖拽排序直接改变库顺序（收藏 / 标签组菜单同步）；标签组页右侧编辑组内标签（目录 / 别名 / 拖拽顺序 / 行尾 × 删除）并同步 ActiveIndex，始终保留 1–100 个；组内目录列表仅最后删除列自绘，其余子项走 DrawDefault（选中文字 / 焦点由原生绘制，避免自绘覆盖文字）；“收藏目录…”与“添加 / 编辑目录”先弹 DirectoryInputDialog（手输 / 浏览 / 当前标签）；保存或打开均返回 Result，打开同时返回 FavoriteToOpen / GroupToOpen；宿主先提交 Dirty 修改再排队打开，取消丢弃；弹窗不写盘、不操作 Explorer |
+| DirectoryInputDialog | 目录输入弹窗：手输绝对路径、打开系统文件夹选择器，或从宿主传入的当前标签目录下拉选择；确定时 FolderTarget.Normalize 并校验目录存在（“此电脑”token 除外），失败留在弹窗内显示原因；不打开 Explorer、不写盘 |
 | MenuDismissMonitor.Register / Unregister / IsInsideMenuTree | 仅可见托管菜单注册；WH_MOUSE_LL 只读取左 / 右键按下坐标，不做系统改动、不吞输入；菜单及可见子菜单内的点击放行，其余点击排队关闭对应菜单；钩子安装失败只记录并降级；Dispose 兜底卸载 |
 | HostShortcutCatalog.Upgrade / LastTab | 读取旧 settings.json 时按命令补齐默认绑定（如 Ctrl+0），保留已有自定义 / 禁用项，再执行数量与重复校验；Ctrl+1–9 严格对应第 1–9 个标签，LastTab 才跳最后一个 |
 | TabManagementPolicy.CloseSuccessor | 关闭请求发送后 / 活动标签消失后优先左邻再右邻；跳过恢复中 / 已请求关闭 / 同轮消失；关闭后台标签返回当前活动 |

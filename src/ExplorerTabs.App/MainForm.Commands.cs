@@ -164,7 +164,7 @@ namespace ExplorerTabs.App
                 if (CanOpenWorkspace(group)) entries.Add(new PickerEntry("追加打开标签组 · " + group.Name, group.Tabs.Count + " 个标签", group));
             }
             if (MenuIdle && libraryStore != null)
-                entries.Add(new PickerEntry("管理收藏与标签组…", "重命名、移除收藏或删除标签组，不关闭标签", new Action(ShowLibraryManager)));
+                entries.Add(new PickerEntry("管理收藏与标签组…", "重命名、删除收藏或删除标签组，不关闭标签", new Func<Task>(ShowLibraryManagerAsync)));
             return entries;
         }
         private void ShowCommandPicker()
@@ -176,7 +176,7 @@ namespace ExplorerTabs.App
             if (chosen is HostCommand command && CanExecuteMenuCommand(command)) QueueUi(() => ExecuteCommandAsync(command));
             else if (chosen is FolderBookmark f) QueueUi(() => OpenWorkspaceAsync(new SavedWorkspace { Name = f.Name, Tabs = new List<WorkspaceTab> { new WorkspaceTab { Directory = f.Directory } } }));
             else if (chosen is SavedWorkspace group) QueueUi(() => OpenWorkspaceAsync(group.Copy()));
-            else if (chosen is Action action) QueueMenuAction(action);
+            else if (chosen is Func<Task> action) QueueUi(action);
         }
         private void QueueCommand(HostCommand command)
         {

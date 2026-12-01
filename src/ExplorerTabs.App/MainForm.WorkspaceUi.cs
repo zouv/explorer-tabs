@@ -470,22 +470,24 @@ namespace ExplorerTabs.App
             }
             if (library.Groups.Count == 0) menu.Items.Add(new ToolStripMenuItem("暂无标签组") { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
-            var manage = menu.Items.Add("管理收藏与标签组…", null, (_, __) => QueueMenuAction(ShowLibraryManager));
+            var manage = menu.Items.Add("管理收藏与标签组…", null, (_, __) => QueueUi(ShowLibraryManagerAsync));
             manage.Enabled = MenuIdle && libraryStore != null;
             manage.ToolTipText = libraryStore == null ? "会话库不可写：已有记录仍可打开；请备份并修复 workspace.json 后重启。" :
-                "集中重命名、移除收藏或删除标签组；不会关闭已打开的标签。";
+                "集中重命名、删除收藏或删除标签组；不会关闭已打开的标签。";
             if (libraryStore == null)
                 menu.Items.Add(new ToolStripLabel("会话库不可写：仅可打开已有记录") { ForeColor = HostTheme.MutedText });
             return menu;
         }
         private void ShowLibraryMenu(Control anchor) => ShowManagedMenu(CreateLibraryMenu(), anchor);
-        private void ShowLibraryManager()
+        private async Task ShowLibraryManagerAsync()
         {
             if (!MenuIdle || libraryStore == null) return;
+            var openTabs = await ReadOpenTabDirectoriesAsync();
+            if (!MenuIdle || libraryStore == null || IsDisposed || closing || exitPreparing) return;
             FolderBookmark? openFavorite;
             SavedWorkspace? openGroup;
             using (EnterModal())
-            using (var dialog = new LibraryManagerDialog(library))
+            using (var dialog = new LibraryManagerDialog(library, openTabs))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 if (dialog.Dirty) CommitLibrary(dialog.Result);
@@ -500,6 +502,41 @@ namespace ExplorerTabs.App
                 }));
             else if (openGroup != null)
                 QueueUi(() => OpenWorkspaceAsync(openGroup));
+        }
+        /// <summary>Snapshot of the current tabs for the manager's "add from open tabs" choice.
+        /// Reads each attached tab with a bounded budget; failures are skipped, never guessed.</summary>
+        private async Task<IReadOnlyList<TabDirectoryChoice>> ReadOpenTabDirectoriesAsync()
+        {
+            var choices = new List<TabDirectoryChoice>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sessions = controller.Sessions.Where(s => s.State == SessionState.Attached && s.CloseRequestedUtc == null).ToArray();
+            if (sessions.Length == 0) return choices;
+            if (DirectoryReader == null)
+            {
+                foreach (var session in sessions)
+                    if (directoryCache.TryGetValue(session, out var cached) && seen.Add(cached))
+                        choices.Add(new TabDirectoryChoice(session.DisplayTitle, cached));
+                return choices;
+            }
+            using (var operation = new CancellationTokenSource(2500))
+            {
+                workspaceOperation = operation; SetCreationControls(false);
+                try
+                {
+                    foreach (var session in sessions)
+                    {
+                        try
+                        {
+                            string path = await ReadTabDirectoryAsync(session, operation.Token);
+                            if (seen.Add(path)) choices.Add(new TabDirectoryChoice(session.DisplayTitle, path));
+                        }
+                        catch (Exception error) { log.Write("Library manager: open tab directory unavailable", error); }
+                        if (operation.IsCancellationRequested || DirectoryReader?.IsReading == true) break;
+                    }
+                }
+                finally { workspaceOperation = null; if (!IsDisposed && !closing) SetCreationControls(creation != null); }
+            }
+            return choices;
         }
         private string? AskName(string title, string value)
         { using (EnterModal()) using (var dialog = new RenameTabDialog(value, title)) return dialog.ShowDialog(this) == DialogResult.OK ? TabManagementPolicy.NormalizeTitle(dialog.TabTitle) : null; }
