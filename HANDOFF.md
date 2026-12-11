@@ -1,16 +1,16 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-11；无进行中任务。0.15.0 已发布：“管理收藏与标签组”支持拖拽排序、组内行尾删除、自定义目录输入与从当前标签选择目录。本轮完成设置内容页排版、应用图标菜单顺序、“隐藏到系统托盘”（关闭窗口隐藏、托盘图标常驻、二次启动唤出）及 Ctrl+数字标记定位（原按位置跳转已移除）调整（记入 CHANGELOG [未发布]，未发版）；打包脚本补充发布目录占用检测。当前正式版本 0.15.0；不自动启动真实交互宿主或操作用户 Explorer。
-本轮已完成设置界面内容页排版优化、应用图标菜单退出项置底、隐藏到托盘、Ctrl+数字标记定位，以及打包脚本占用提示。
+状态日期：2026-12-11；无进行中任务。1.0.0 已发布：新增隐藏到系统托盘、二次启动前台激活、Ctrl+数字标记定位，设置内容页重排、应用图标菜单顺序调整与打包目录占用检测。当前正式版本 1.0.0；不自动启动真实交互宿主或操作用户 Explorer。
+本轮已完成上述 1.0.0 内容，完整验证 1224 项断言通过，双 zip + SHA256SUMS 已发布。
 
 
-源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（0.15.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v0.15.0（标签 `v0.15.0` 指向 e6cd9f3，上一正式版 v0.14.1 历史保留）。
+源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（1.0.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v1.0.0（标签 `v1.0.0` 指向 ce657f8，上一正式版 v0.15.0 历史保留）。
 
-最后验证：2026-12-11 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1224 项安全断言（核心 560、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 476、隔离打包 25），构建零警告 / 零错误；设置三页已离屏渲染检查分层与对齐，隐藏到托盘的关闭 / SC_CLOSE / 二次启动事件 + 注册消息唤出 / 显式退出分流、Ctrl+数字标记菜单 / 选择 / 深色文件夹数字 / 未标记数字不跳转由隐藏 UI 测试覆盖；真实托盘图标、Alt+F4、二次启动前台激活与 Ctrl+数字键盘观感待用户查看。0.15.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 均匹配。
+最后验证：2026-12-11 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1224 项安全断言（核心 560、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 476、隔离打包 25），构建零警告 / 零错误；设置三页已离屏渲染检查分层与对齐，隐藏到托盘的关闭 / SC_CLOSE / 二次启动事件 + 注册消息唤出 / 显式退出分流、Ctrl+数字标记菜单 / 选择 / 深色文件夹数字 / 未标记数字不跳转由隐藏 UI 测试覆盖；真实托盘图标、Alt+F4、二次启动前台激活与 Ctrl+数字键盘观感待用户查看。1.0.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 匹配（release 64dd4473…，debug c89cf0f1…）。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
 - 2026-12-11 Ctrl+数字标记：① 右键标签“标记快捷键”的 1–9 / 0 二级菜单：当前数字、其他标签已用数字（“其他标签”）与“移除标记”是否清楚；② 页签文件夹图标中心的同色数字是否清晰、不挤压标题；③ Ctrl+1–9 / Ctrl+0 是否跳到对应标记，未标记数字是否不跳转；④ 关闭被标记标签后文件夹数字与 Ctrl 定位是否自动消失。
-- 2026-12-11 二次启动 / 托盘：① ExplorerTabs 在后台（普通 / 最小化 / 隐藏到托盘）时再次双击 EXE，是否切到前台；② 托盘图标双击 / “显示 ExplorerTabs”是否同样恢复；③ 如仍无反应，请用最新构建复测并反馈 `host.log` 中 `Activation listener started`、`Second launch activation requested`、`foreground raised=`、`Secondary launch` 记录。注意 `dist/release/unpack` 若仍是旧包不会包含本次兜底，请先重新打包或运行 `.runtime/build/ExplorerTabs-dev`。
+- 2026-12-11 二次启动 / 托盘：① ExplorerTabs 在后台（普通 / 最小化 / 隐藏到托盘）时再次双击 EXE，是否切到前台；② 托盘图标双击 / “显示 ExplorerTabs”是否同样恢复；③ 如仍无反应，请用 1.0.0 复测并反馈 `host.log` 中 `Activation listener started`、`Second launch activation requested`、`foreground raised=`、`Secondary launch` 记录。
 - 2026-12-11 隐藏到系统托盘：① 开启后窗口打开期间托盘图标是否常驻；② 点击右上角 X / Alt+F4 是否隐藏到托盘而不退出，托盘双击 / 菜单“显示 ExplorerTabs”与再次启动 EXE 是否都能恢复；③ 标签窗口 / 活动状态 / 会话在隐藏期间是否保持不变；④ 应用菜单“关闭所有标签并退出 / 退出并保留窗口”是否仍正常退出。
 - 2026-12-11 设置内容页 / 应用菜单：① 三页的标题、分组分隔线、字段与说明对齐是否符合预期；② 描述文案是否够精简、有无仍显啰嗦处；③ 应用图标菜单中“关于…”在退出项上方、两个退出项在最底部是否符合预期。
 - 2026-12-01 管理收藏与标签组：① 收藏目录 / 标签组 / 组内目录拖动排序是否符合预期，收藏与标签组菜单顺序是否同步；② 组内目录行尾 × 图标是否可见、点击删除是否顺手（已移除上移 / 下移 / 移除按钮）；③ “收藏目录…”与“添加 / 编辑目录”的目录弹窗（手输 / 浏览 / 从当前标签选择）是否可用；④ “删除收藏”文案。
