@@ -145,6 +145,7 @@ namespace ExplorerTabs.App
                 presentation.Start();
                 hotkeyRegistrationActive = true;
                 ApplyGlobalHotkey(settings.GlobalHotkey);
+                SyncTrayIcon();
                 ShowSessionOffer();
             };
             monitor.Interval = 1500;
@@ -362,6 +363,7 @@ namespace ExplorerTabs.App
             settings = candidate.Copy(); mode.SelectedIndex = settings.Mode == HostingMode.Embedded ? 0 : 1;
             shortcuts.Checked = settings.ShortcutsEnabled && shortcuts.Enabled; tabs.ConfigureLayout(settings.WrapTabs, settings.MaximumTabRows); UpdateToolbarHints(); ShowSessionOffer(); SyncShortcutScope(); UpdateStatus();
             ApplyGlobalHotkey(settings.GlobalHotkey);
+            SyncTrayIcon(); UpdateCloseButtonHint();
             log.Write("Settings applied; persistent=" + (settingsStore != null));
         }
         private void SaveSettingsOnExit()
@@ -593,6 +595,37 @@ namespace ExplorerTabs.App
                 QueueMenuAction(() => RunSafely("恢复标签名称失败", () => { if (!CanUseTab(session)) return; controller.ResetTabTitle(session); workspaceTouched = true; RefreshTabs(); })));
             reset.Enabled = CanUseTab(session) && session.CustomTitle != null;
             reset.ToolTipText = "清除自定义标签名称，重新显示 Explorer 窗口标题。";
+            HostCommand MarkCommand(int digit) => digit == 0 ? HostCommand.LastTab : (HostCommand)((int)HostCommand.Tab1 + digit - 1);
+            string MarkChord(int digit) => ShortcutChord(MarkCommand(digit));
+            string currentChord = session.MarkSlot >= 0 ? MarkChord(session.MarkSlot) : "";
+            var mark = new ToolStripMenuItem("标记快捷键" +
+                (session.MarkSlot >= 0 ? string.IsNullOrEmpty(currentChord) ? "（快捷键未启用）" : "（" + currentChord + "）" : ""))
+            {
+                Enabled = CanUseTab(session),
+                ToolTipText = "用数字标记快捷键（默认 Ctrl+1–9 / Ctrl+0）切换到此标签；可在设置中重绑；同一数字只保留一个标签。"
+            };
+            foreach (int slot in new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 })
+            {
+                int digit = slot;
+                bool current = session.MarkSlot == digit;
+                var holder = controller.Sessions.FirstOrDefault(s => s != session && s.MarkSlot == digit &&
+                    s.State == SessionState.Attached && s.CloseRequestedUtc == null);
+                var item = new ToolStripMenuItem(digit + (current ? "（当前）" : holder != null ? "（其他标签）" : ""))
+                { Checked = current, CheckOnClick = false, Enabled = mark.Enabled };
+                string chord = MarkChord(digit);
+                string action = string.IsNullOrEmpty(chord) ? "该数字的切换快捷键已禁用，可在设置中启用" : "按 " + chord + " 切换到此标签";
+                item.ToolTipText = current ? action + "（当前标签）"
+                    : holder != null ? action + "；当前用于「" + holder.DisplayTitle + "」，选择后转移"
+                    : action;
+                item.Click += (_, __) => QueueMenuAction(() => SetTabMark(session, digit));
+                mark.DropDownItems.Add(item);
+            }
+            mark.DropDownItems.Add(new ToolStripSeparator());
+            var removeMark = new ToolStripMenuItem("移除标记") { Enabled = mark.Enabled && session.MarkSlot >= 0 };
+            removeMark.Click += (_, __) => QueueMenuAction(() => SetTabMark(session, -1));
+            mark.DropDownItems.Add(removeMark);
+            mark.DropDown.ShowItemToolTips = true;
+            menu.Items.Add(mark);
             menu.Items.Add(new ToolStripSeparator());
             var detach = menu.Items.Add("分离此标签", null, (_, __) => QueueMenuAction(() => Detach(session)));
             detach.Enabled = CanDetachTabs && controller.Sessions.Contains(session);
@@ -609,8 +642,14 @@ namespace ExplorerTabs.App
             menu.ShowItemToolTips = true;
         }
 
-        private void RenameTab(WindowSession session)
+        private void SetTabMark(WindowSession session, int slot)
         {
+            if (!CanUseTab(session)) return;
+            controller.SetMark(session, slot);
+            RefreshTabs();
+            log.Write($"Tab mark HWND=0x{session.Identity.Handle:X}; slot={slot}");
+        }
+        private void RenameTab(WindowSession session)        {
             if (!CanUseTab(session)) return;
             using (EnterModal())
             using (var dialog = new RenameTabDialog(session.DisplayTitle))
@@ -668,6 +707,16 @@ namespace ExplorerTabs.App
                 }));
             }
             catch (InvalidOperationException) { Interlocked.Exchange(ref queuedShortcut, 0); }
+        }
+
+        private bool SelectMarkedTab(int slot)
+        {
+            if (slot < 0 || slot > 9) return false;
+            var target = controller.Sessions.FirstOrDefault(s => s.MarkSlot == slot &&
+                s.State == SessionState.Attached && s.CloseRequestedUtc == null);
+            if (target == null) return false;
+            SelectTab(target);
+            return controller.Active == target;
         }
 
         private void UpdateStatus()
@@ -769,6 +818,9 @@ namespace ExplorerTabs.App
         public void ReportError(string message, Exception error)
         {
             log.Write(message, error);
+            // An error dialog owned by a tray-hidden host would appear without its window;
+            // bring the host back first so the user can see the context and continue.
+            if (!Visible && !IsDisposed && !closing && !exitPreparing) ShowHostFromHotkey();
             using (EnterModal())
                 MessageBox.Show(this, message + "\n\n" + error.Message + "\n\n日志：" + log.FilePath,
                     "ExplorerTabs", MessageBoxButtons.OK, MessageBoxIcon.Error);

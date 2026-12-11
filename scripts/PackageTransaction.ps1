@@ -18,7 +18,11 @@ function Publish-PackageSet([string]$workspace, [string]$stage, [string]$dist) {
             $target = Assert-PackagePath (Join-Path $dist $name) $workspace
             $old = Assert-PackagePath (Join-Path $backup $name) $workspace
             if (Test-Path -LiteralPath $target) {
-                Move-Item -LiteralPath $target -Destination $old
+                try {
+                    Move-Item -LiteralPath $target -Destination $old
+                } catch {
+                    throw "无法替换包目录 '$target'：目录正被占用（运行中的 ExplorerTabs、打开该目录的终端 / 资源管理器或编辑器）。请关闭占用后重试；dist 未被替换。$($_.Exception.Message)"
+                }
                 $saved += $name
             }
             Move-Item -LiteralPath $source -Destination $target

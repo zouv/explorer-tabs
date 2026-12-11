@@ -208,10 +208,17 @@ namespace ExplorerTabs.App
                 case HostCommand.RenameTab: if (active != null) RenameTab(active); break;
                 case HostCommand.SaveSession: await SaveSessionAsync(false); break;
                 default:
-                    var available = controller.Sessions.Where(s => s.State == SessionState.Attached).ToArray(); WindowSession? target = null;
-                    if (command >= HostCommand.Tab1) { int index = command == HostCommand.LastTab ? available.Length - 1 : (int)command - (int)HostCommand.Tab1; if (index >= 0 && index < available.Length) target = available[index]; }
-                    else target = controller.Adjacent(command == HostCommand.NextTab || command == HostCommand.NextPage ? 1 : -1);
-                    if (target != null) { SelectTab(target); NativeWindowApi.FocusAfterShortcut(target.Snapshot); }
+                    if (command >= HostCommand.Tab1)
+                    {
+                        int slot = command == HostCommand.LastTab ? 0 : (int)command - (int)HostCommand.Tab1 + 1;
+                        if (SelectMarkedTab(slot) && controller.Active != null)
+                            NativeWindowApi.FocusAfterShortcut(controller.Active.Snapshot);
+                    }
+                    else
+                    {
+                        var target = controller.Adjacent(command == HostCommand.NextTab || command == HostCommand.NextPage ? 1 : -1);
+                        if (target != null) { SelectTab(target); NativeWindowApi.FocusAfterShortcut(target.Snapshot); }
+                    }
                     break;
             }
         }

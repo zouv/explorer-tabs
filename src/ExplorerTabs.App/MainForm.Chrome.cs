@@ -13,6 +13,7 @@ namespace ExplorerTabs.App
         private Icon? applicationIcon;
         private IDisposable? nativeMenuScope;
         private IconButton? maximizeButton;
+        private IconButton? closeButton;
         private int ChromePixels(int logical) => Math.Max(1, (int)Math.Round(logical * DeviceDpi / 96F));
         private void SyncTopResizeBand()
         {
@@ -43,11 +44,12 @@ namespace ExplorerTabs.App
             var captions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = ChromePixels(126), Height = ChromePixels(36), WrapContents = false, Padding = Padding.Empty, Margin = Padding.Empty };
             var minimize = new IconButton(UiGlyph.Minimize, "最小化") { Caption = true };
             maximizeButton = new IconButton(UiGlyph.Maximize, "最大化 / 还原") { Caption = true };
-            var close = new IconButton(UiGlyph.Close, "关闭所有会话窗口并退出应用") { Caption = true };
-            foreach (var b in new[] { minimize, maximizeButton, close }) { b.Size = new Size(ChromePixels(42), ChromePixels(34)); b.Margin = Padding.Empty; chromeTips.SetToolTip(b, b.Text); captions.Controls.Add(b); }
+            closeButton = new IconButton(UiGlyph.Close, "关闭所有会话窗口并退出应用") { Caption = true };
+            foreach (var b in new[] { minimize, maximizeButton, closeButton }) { b.Size = new Size(ChromePixels(42), ChromePixels(34)); b.Margin = Padding.Empty; chromeTips.SetToolTip(b, b.Text); captions.Controls.Add(b); }
             minimize.Click += (_, __) => WindowState = FormWindowState.Minimized;
             maximizeButton.Click += (_, __) => ToggleMaximize();
-            close.Click += (_, __) => RequestExitByClosingSessions();
+            closeButton.Click += (_, __) => RequestUserClose();
+            UpdateCloseButtonHint();
             tabs.Dock = DockStyle.Fill; tabs.BackColor = HostTheme.Chrome;
             tabs.MouseDown += ChromeMouseDown;
             chrome.Controls.Add(tabs); chrome.Controls.Add(captions); chrome.Controls.Add(brandArea);
@@ -57,6 +59,13 @@ namespace ExplorerTabs.App
             Resize += (_, __) => { if (maximizeButton != null) { maximizeButton.Glyph = WindowState == FormWindowState.Maximized ? UiGlyph.Restore : UiGlyph.Maximize; maximizeButton.Invalidate(); } };
         }
         private void ToggleMaximize() => WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+        private void UpdateCloseButtonHint()
+        {
+            if (closeButton == null) return;
+            string text = settings.HideToTrayOnGlobalHotkey ? "隐藏到系统托盘" : "关闭所有会话窗口并退出应用";
+            closeButton.Text = text; closeButton.AccessibleName = text;
+            chromeTips.SetToolTip(closeButton, text);
+        }
         private void ChromeMouseDown(object? sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
@@ -75,11 +84,11 @@ namespace ExplorerTabs.App
             settingsItem.Enabled = MenuIdle;
             ShowShortcut(settingsItem, ShortcutChord(HostCommand.Settings));
             menu.Items.Add(new ToolStripSeparator());
-            AddExitMenuItems(menu);
-            // About is informational: keep it in its own group at the bottom.
-            menu.Items.Add(new ToolStripSeparator());
             var about = menu.Items.Add("关于…", null, (_, __) => QueueMenuAction(ShowAbout));
             about.Enabled = !closing && !exitPreparing && !disposingUi;
+            // Exit actions stay in their own group at the very bottom.
+            menu.Items.Add(new ToolStripSeparator());
+            AddExitMenuItems(menu);
             menu.ShowItemToolTips = true;
             return menu;
         }
@@ -94,6 +103,19 @@ namespace ExplorerTabs.App
         }
         protected override void WndProc(ref Message m)
         {
+            if (NativeWindowApi.ActivationMessage != 0 && m.Msg == (int)NativeWindowApi.ActivationMessage)
+            {
+                QueueMenuAction(ShowHostFromHotkey);
+                return;
+            }
+            if (m.Msg == 0x0112 && ((long)m.WParam & 0xFFF0) == 0xF060) // WM_SYSCOMMAND / SC_CLOSE
+            {
+                if (settings.HideToTrayOnGlobalHotkey)
+                {
+                    if (CanHideToTrayNow()) HideHostToTray();
+                    return;
+                }
+            }
             if (m.Msg == 0x0312 && m.WParam.ToInt64() == GlobalHotkeyRegistration.HotkeyId)
             {
                 // A modal dialog may be open; ToggleHostVisibility still allows bringing the

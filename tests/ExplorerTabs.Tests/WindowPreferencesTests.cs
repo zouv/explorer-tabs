@@ -62,6 +62,7 @@ namespace ExplorerTabs.Tests
         private static void WindowPreferenceUiTests(string directory)
         {
             SettingsTrayPreferenceUiTests();
+            HideToTrayCloseUiTests(directory);
             var saved = SettingsLayoutPolicy.Save(new Rectangle(100, 50, 1000, 700));
             var expected = SettingsLayoutPolicy.Restore(saved, Screen.AllScreens.Select(s => s.WorkingArea).ToArray(), Bounds);
             var store = new PreferenceSettingsStore(); var service = new WorkspaceService();
@@ -146,6 +147,49 @@ namespace ExplorerTabs.Tests
                 Check(form.DialogResult == DialogResult.OK && !((AppSettings)type.GetProperty("Result")!.GetValue(form)!).HideToTrayOnGlobalHotkey,
                     "settings can persist turning the tray option off at scale " + scale);
             }
+        }
+        private static void HideToTrayCloseUiTests(string directory)
+        {
+            var api = new FakeWindows(); var closer = new TestCloser(); var host = new HostController(api, new FakeStore(), closer);
+            api.Alive.Add(21); var session = Add(host, 21);
+            var store = new PreferenceSettingsStore(); var service = new WorkspaceService();
+            using (var form = (Form)Activator.CreateInstance(MainType, host,
+                new AppLog(Path.Combine(directory, "tray-close.log")),
+                new AppSettings { HideToTrayOnGlobalHotkey = true, RememberSession = false }, store, service)!)
+            {
+                MakeHidden(form);
+                var close = UiField<Button>(form, "closeButton");
+                Check(close.Text == "隐藏到系统托盘", "enabled tray preference changes the close action hint before hiding");
+                UiCall(form, "SyncTrayIcon");
+                var tray = UiField<NotifyIcon?>(form, "tray");
+                Check(tray != null && tray.Visible, "enabled tray preference keeps the tray icon visible while the window is open");
+                UiCall(form, "RequestUserClose");
+                Check(!form.Visible && host.Sessions.Count == 1 && session.State == SessionState.Attached &&
+                    UiField<DateTime>(form, "closeAllStarted") == default,
+                    "user close hides to tray, starts no exit and keeps every session attached");
+                bool activationAcknowledged = false;
+                UiCall(form, "ShowFromSecondInstance", (Action)(() => activationAcknowledged = true)); PumpFor(80);
+                Check(form.Visible && activationAcknowledged && tray!.Visible,
+                    "second launch restores the hidden host, acknowledges the request and keeps the tray icon visible");
+                var args = new object?[] { new Message { Msg = 0x0112, WParam = (IntPtr)0xF060, HWnd = form.Handle } };
+                MainType.GetMethod("WndProc", PrivateInstance)!.Invoke(form, args);
+                Check(!form.Visible, "Alt+F4 / system close also hides to tray while the preference is enabled");
+                UiCall(form, "ShowFromSecondInstance", (Action)(() => { })); PumpFor(80);
+                Check(form.Visible, "the hidden host can be restored again after a system close gesture");
+                UiCall(form, "RequestUserClose");
+                var activationMessage = new Message { Msg = (int)NativeWindowApi.ActivationMessage, HWnd = form.Handle };
+                MainType.GetMethod("WndProc", PrivateInstance)!.Invoke(form, new object?[] { activationMessage });
+                PumpFor(80);
+                Check(form.Visible, "registered activation message restores the host when the event listener is unavailable");
+                UiCall(form, "ApplySettings", new AppSettings { HideToTrayOnGlobalHotkey = false, RememberSession = false });
+                Check(close.Text == "关闭所有会话窗口并退出应用" && !tray!.Visible,
+                    "turning the preference off restores the exit hint and hides the tray icon");
+                UiCall(form, "ApplySettings", new AppSettings { HideToTrayOnGlobalHotkey = true, RememberSession = false });
+                UiCall(form, "RequestExitByClosingSessions");
+                Check(UiField<bool>(form, "exitByClosingSessions") && UiField<bool>(form, "exitPreparing") && closer.Calls.Contains(21),
+                    "explicit menu exit still closes sessions instead of hiding while the preference is enabled");
+            }
+            host.DetachAll();
         }
         private static System.Collections.Generic.IEnumerable<Control> Descendants(Control root)
         {

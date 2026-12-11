@@ -22,5 +22,19 @@ namespace ExplorerTabs.Core
             if (string.IsNullOrWhiteSpace(userIdentity)) throw new ArgumentException("A user identity is required.", nameof(userIdentity));
             return "Local\\" + LegacyIdentity + "." + userIdentity;
         }
+
+        // Transient activation signal for a second launch; not a persistence identity.
+        public static string GetShowEventName(string userIdentity)
+        {
+            if (string.IsNullOrWhiteSpace(userIdentity)) throw new ArgumentException("A user identity is required.", nameof(userIdentity));
+            return "Local\\" + LegacyIdentity + ".Show." + userIdentity;
+        }
+
+        // Acknowledges that the running host processed the activation request.
+        public static string GetShownEventName(string userIdentity)
+        {
+            if (string.IsNullOrWhiteSpace(userIdentity)) throw new ArgumentException("A user identity is required.", nameof(userIdentity));
+            return "Local\\" + LegacyIdentity + ".Shown." + userIdentity;
+        }
     }
 }

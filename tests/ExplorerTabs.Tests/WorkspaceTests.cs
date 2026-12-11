@@ -76,15 +76,15 @@ namespace ExplorerTabs.Tests
             }
             var shortcuts = bindings.Select(b => b.Copy()).ToList(); shortcuts[1].Chord = shortcuts[0].Chord; Throws(() => HostShortcutCatalog.Validate(shortcuts));
             Check(true, "duplicate shortcut cannot save"); shortcuts = bindings.Select(b => b.Copy()).ToList(); shortcuts.RemoveAt(0); Throws(() => HostShortcutCatalog.Validate(shortcuts)); Check(true, "missing command cannot save");
-            Check(HostShortcutCatalog.Name(HostCommand.Tab9) == "跳到第 9 个标签" && HostShortcutCatalog.Name(HostCommand.LastTab) == "跳到最后一个标签",
-                "Ctrl+9 selects the ninth tab and Ctrl+0 selects the last tab");
+            Check(HostShortcutCatalog.Name(HostCommand.Tab9) == "跳到标记 9" && HostShortcutCatalog.Name(HostCommand.LastTab) == "跳到标记 0",
+                "number commands describe marked slots instead of positions");
             Check(bindings.Single(b => b.Command == HostCommand.Tab9).Chord == "Ctrl+9" && bindings.Single(b => b.Command == HostCommand.LastTab).Chord == "Ctrl+0",
-                "default shortcuts bind Ctrl+9 and Ctrl+0 independently");
+                "default mark shortcuts bind Ctrl+9 and Ctrl+0 independently");
             var legacyBindings = HostShortcutCatalog.Defaults().Where(b => b.Command != HostCommand.LastTab).ToList();
             HostShortcutCatalog.Upgrade(legacyBindings);
             Check(legacyBindings.Count == HostShortcutCatalog.Defaults().Count &&
                 legacyBindings.Single(b => b.Command == HostCommand.LastTab).Chord == "Ctrl+0",
-                "older settings gain the new last-tab command instead of failing validation");
+                "older settings gain the mark-0 command instead of failing validation");
             foreach (var scenario in new[] { "foreign", "injected", "win", "busy", "inactive", "switch" })
             {
                 var p = new HostShortcutPolicy(); string chord = scenario == "switch" ? "Ctrl+Tab" : scenario == "busy" ? "Ctrl+T" : "Ctrl+W";
@@ -96,6 +96,11 @@ namespace ExplorerTabs.Tests
             var disabled = bindings.Select(b => b.Copy()).ToList(); disabled.Single(b => b.Command == HostCommand.CloseTab).Chord = ""; HostShortcutCatalog.Validate(disabled);
             Check(!new HostShortcutPolicy().Handle('W', true, false, 1, true, true, true, true, disabled).Suppress, "disabled close leaves Explorer Ctrl+W untouched");
             var api = new FakeWindows(); var journal = new FakeStore(); var closer = new TestCloser(); var host = new HostController(api, journal, closer); var first = Add(host, 1); var second = Add(host, 2); host.Activate(first, Bounds); api.Events.Clear();
+            host.SetMark(first, 2); Check(first.MarkSlot == 2, "tab mark stores the selected digit");
+            host.SetMark(second, 2); Check(second.MarkSlot == 2 && first.MarkSlot == -1, "a digit can mark only one live tab and transfers on reuse");
+            host.SetMark(second, -1); Check(second.MarkSlot == -1, "tab mark can be removed");
+            Throws(() => host.SetMark(first, 10)); Throws(() => host.SetMark(first, -2));
+            Check(first.MarkSlot == -1, "invalid mark slots are rejected without changing the session");
             journal.Fail = true; Throws(() => host.RequestClose(first)); Check(closer.Calls.Count == 0 && first.CloseRequestedUtc == null, "close journal failure sends no WM_CLOSE"); journal.Fail = false;
             closer.Fail = true; Throws(() => host.RequestClose(first)); Check(first.CloseRequestedUtc == null && host.Sessions.Count == 2, "failed close request retains managed target and journal"); closer.Fail = false; closer.Calls.Clear();
             host.RequestClose(first); host.RequestClose(first);

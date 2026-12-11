@@ -1,30 +1,35 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-01；无进行中任务。0.15.0 已发布：“管理收藏与标签组”支持拖拽排序、组内行尾删除、自定义目录输入与从当前标签选择目录。待用户实机复验真实鼠标拖拽与弹窗观感。当前正式版本 0.15.0；不自动启动真实交互宿主或操作用户 Explorer。
-本轮已完成“管理收藏与标签组”交互优化并随 0.15.0 发布。
+状态日期：2026-12-11；无进行中任务。0.15.0 已发布：“管理收藏与标签组”支持拖拽排序、组内行尾删除、自定义目录输入与从当前标签选择目录。本轮完成设置内容页排版、应用图标菜单顺序、“隐藏到系统托盘”（关闭窗口隐藏、托盘图标常驻、二次启动唤出）及 Ctrl+数字标记定位（原按位置跳转已移除）调整（记入 CHANGELOG [未发布]，未发版）；打包脚本补充发布目录占用检测。当前正式版本 0.15.0；不自动启动真实交互宿主或操作用户 Explorer。
+本轮已完成设置界面内容页排版优化、应用图标菜单退出项置底、隐藏到托盘、Ctrl+数字标记定位，以及打包脚本占用提示。
 
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（0.15.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v0.15.0（标签 `v0.15.0` 指向 e6cd9f3，上一正式版 v0.14.1 历史保留）。
 
-最后验证：2026-12-01 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1193 项安全断言（核心 551、原生 63、跨进程 17、标签 UI 38、创建 UI 43、工作区 456、隔离打包 25），零警告 / 零错误；管理弹窗排序 / 行尾删除绘制 / 当前标签目录 / 目录输入由隐藏 UI 测试覆盖，真实鼠标拖拽与弹窗观感待用户复验。0.15.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 均匹配。
+最后验证：2026-12-11 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1224 项安全断言（核心 560、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 476、隔离打包 25），构建零警告 / 零错误；设置三页已离屏渲染检查分层与对齐，隐藏到托盘的关闭 / SC_CLOSE / 二次启动事件 + 注册消息唤出 / 显式退出分流、Ctrl+数字标记菜单 / 选择 / 深色文件夹数字 / 未标记数字不跳转由隐藏 UI 测试覆盖；真实托盘图标、Alt+F4、二次启动前台激活与 Ctrl+数字键盘观感待用户查看。0.15.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 均匹配。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
+- 2026-12-11 Ctrl+数字标记：① 右键标签“标记快捷键”的 1–9 / 0 二级菜单：当前数字、其他标签已用数字（“其他标签”）与“移除标记”是否清楚；② 页签文件夹图标中心的同色数字是否清晰、不挤压标题；③ Ctrl+1–9 / Ctrl+0 是否跳到对应标记，未标记数字是否不跳转；④ 关闭被标记标签后文件夹数字与 Ctrl 定位是否自动消失。
+- 2026-12-11 二次启动 / 托盘：① ExplorerTabs 在后台（普通 / 最小化 / 隐藏到托盘）时再次双击 EXE，是否切到前台；② 托盘图标双击 / “显示 ExplorerTabs”是否同样恢复；③ 如仍无反应，请用最新构建复测并反馈 `host.log` 中 `Activation listener started`、`Second launch activation requested`、`foreground raised=`、`Secondary launch` 记录。注意 `dist/release/unpack` 若仍是旧包不会包含本次兜底，请先重新打包或运行 `.runtime/build/ExplorerTabs-dev`。
+- 2026-12-11 隐藏到系统托盘：① 开启后窗口打开期间托盘图标是否常驻；② 点击右上角 X / Alt+F4 是否隐藏到托盘而不退出，托盘双击 / 菜单“显示 ExplorerTabs”与再次启动 EXE 是否都能恢复；③ 标签窗口 / 活动状态 / 会话在隐藏期间是否保持不变；④ 应用菜单“关闭所有标签并退出 / 退出并保留窗口”是否仍正常退出。
+- 2026-12-11 设置内容页 / 应用菜单：① 三页的标题、分组分隔线、字段与说明对齐是否符合预期；② 描述文案是否够精简、有无仍显啰嗦处；③ 应用图标菜单中“关于…”在退出项上方、两个退出项在最底部是否符合预期。
 - 2026-12-01 管理收藏与标签组：① 收藏目录 / 标签组 / 组内目录拖动排序是否符合预期，收藏与标签组菜单顺序是否同步；② 组内目录行尾 × 图标是否可见、点击删除是否顺手（已移除上移 / 下移 / 移除按钮）；③ “收藏目录…”与“添加 / 编辑目录”的目录弹窗（手输 / 浏览 / 从当前标签选择）是否可用；④ “删除收藏”文案。
 - 2026-11-19 窗口尺寸（0.14.1）：反复用最小化按钮 / 全局快捷键最小化再回到前台，窗口高度应保持不变，不再逐次变长；任务栏最小化恢复同样应稳定。
-- 2026-11-19 三项交互（0.14.0）：① 会话 / 工具栏菜单打开后点击 Explorer 内容区域应自动关闭菜单，且该点击仍正常作用于 Explorer；② Ctrl+9 应跳到第 9 个标签、Ctrl+0 跳到最后一个；③ “管理收藏与标签组 → 标签组”可添加 / 编辑目录、改别名、上移下移与移除组内标签，保存后追加打开应反映新顺序。
+- 2026-11-19 三项交互（0.14.0）：① 会话 / 工具栏菜单打开后点击 Explorer 内容区域应自动关闭菜单，且该点击仍正常作用于 Explorer；② “管理收藏与标签组 → 标签组”可添加 / 编辑目录、改别名、上移下移与移除组内标签，保存后追加打开应反映新顺序（Ctrl+9 / Ctrl+0 的旧位置跳转已按 2026-12-11 规则移除）。
 - 2026-11-19 恢复体验（0.14.0 + 未发布调整）：异常重启后点“重新打开上次会话”，状态应显示在内容区等待页（类似新建窗口）：当前目录 / 总数、Shell 未就绪原因与重试次数；可点“停止恢复”转为手动新建；停止 / 存在未打开目录时内容区保留结果页，点“关闭”返回标签。
 - 2026-11-13 本轮 7 项：① 标签右键菜单出现“在右侧新建”，应在该标签右侧打开设置默认目录的新标签且不复制目录；② 关闭活动标签应立即切到左邻（无左邻切右邻），不再等待 Explorer 关闭确认；③ “关闭标签”为普通文字色；④ 菜单备注（快捷键、“追加”等）在右侧列对齐；⑤ 收藏菜单标签组项显示“追加「名称（N标签）」”并直接追加，保存标签组默认名为“我的标签组”；⑥ 应用内弹窗打开且切到后台时，按全局快捷键应把主窗口和弹窗带回前台；⑦ 工具栏空白 / 分隔线按住可拖动窗口，标签栏被占满时也能拖动。
 - 2026-11-11 0.12.0 四项仍待实机复验：退出并保留窗口后重开不再提示旧会话；“加入全部窗口”；`+` / Ctrl+T 等待页与失败恢复；托管 Explorer 内 F2 重命名 Ctrl+A 全选。
 - 更早版本的菜单 / 弹窗 / DPI / 托盘 / 打包确认等观感项若仍有问题，直接在对话反馈，不新增人工回归文档。
 
 ## 本轮关键改动位置
+- Ctrl+数字标记（2026-12-11）：`HostShortcutCatalog.Name`（Tab1–9 / LastTab → “跳到标记 N”）、`MainForm.ExecuteCommandAsync` 的数字槽位映射、`MainForm.SelectMarkedTab`、`HostController.SetMark`、`WindowSession.MarkSlot`、`PopulateTabMenu` 的“标记快捷键”二级菜单（实际绑定 / 当前 / 其他标签）；`TabStrip.TabButton.OnPaint` 的文件夹中心深色数字与 `TooltipFor`。
+- 二次启动前台激活（2026-12-11）：`Program.TryActivateRunningInstance / TryPostActivationMessage / FindRunningHostWindow`、`MainForm.WndProc` 的 `NativeWindowApi.ActivationMessage` 分支、`MainForm.ShowFromSecondInstance`（先直接 `ActivateHostWindow`）、`NativeWindowApi.ActivateHostWindow / ActivationMessage / PostActivationMessage`；`AppLog` 多进程写日志短暂重试。
+- 设置排版 / 应用菜单 / 托盘 / 二次启动（2026-12-11）：`SettingsDialog.BuildPages` 的 `PageTitle / PageSubtitle / SectionHeader / Hint / FormRow(fieldWidth)` 与页脚分隔线；预设按钮改用 `SetDirectory`（“此电脑”）；`MainForm.CreateAppMenu` 将关于移到退出项之前、`AddExitMenuItems` 保持退出组置底；`MainForm.RequestUserClose / WndProc(WM_SYSCOMMAND SC_CLOSE) / HideHostToTray / SyncTrayIcon / ShowFromSecondInstance`、`SettingsDialog` 的“隐藏到系统托盘”与说明、`Program.TryActivateRunningInstance`（`AllowSetForegroundWindow` + Shown ack）、`ProductIdentity.GetShowEventName / GetShownEventName`。
 - 管理收藏与标签组（2026-12-01）：`LibraryManagerDialog` 的 `EnableReorder / MoveFavorite / MoveGroup / MoveGroupTab / DeleteColumnIndexAt / DrawGroupTabDelete / RemoveGroupTabAt`（删除列必须有空子项；普通列走 `DrawDefault`）；`DirectoryInputDialog`（手输 / 浏览 / `tabChoices` 当前标签下拉 + FolderTarget 规范化 + 存在校验）；`MainForm.ShowLibraryManagerAsync / ReadOpenTabDirectoriesAsync`；`MainForm.CreateLibraryMenu` 管理提示文案。
 - 最小化恢复增高：`MainForm.Resize` → `TrackWindowStateForRestore` → `ApplyNormalPlacementAfterRestore`（直接 SetWindowPos 到 `WindowPlacementTracker.NormalBounds`）；`CaptureWindowPlacement` 在校正期间跳过瞬态尺寸。
 - 菜单外部点击关闭：`MenuDismissMonitor`（WH_MOUSE_LL，仅可见菜单注册）→ `MainForm.RegisterMenuLifetime` 的 Opened/Closed/Disposed；关闭入口 `MainForm.DismissMenusOutside`（菜单 / 子菜单矩形外 `Close(AppClicked)`，不吞点击）。
-- 快捷键：`HostCommand.LastTab`、`HostShortcutCatalog.Defaults / Name / Upgrade`、`AppSettingsStore.Read` 旧配置补齐、`MainForm.ExecuteCommandAsync` 的 Ctrl+9 / Ctrl+0 映射。
 - 标签组内容编辑：`LibraryManagerDialog` 的 `BuildGroupsPage / RefreshGroupTabs / UpdateGroupTabButtons / AddGroupTab / ChangeSelectedGroupTabDirectory / RenameSelectedGroupTab / MoveSelectedGroupTab / RemoveSelectedGroupTab`，维护 1–100 与 ActiveIndex。
 - 恢复等待 / 重试：`MainForm.OpenWorkspaceAsync` → `CreateRestoredTabAsync` / `WaitForShellIdleAsync`；分类与退避 `WorkspaceRestorePolicy.IsRetryable / RetryDelay / Describe`；目录不可用 `ExplorerDirectoryUnavailableException`；状态与停在内容区 `PendingCreationPanel`（`BeginRestoreView / ShowRestoreProgress / ShowRestoreWaiting / ShowRestoreBusy / ShowRestoreResult / StopWorkspaceRestore`），停止 / 未打开保留结果页与关闭按钮。
-- 恢复横幅：`MainForm.WorkspaceUi.BeginRestoreBanner / ShowRestoreProgress / ShowRestoreWaiting / ShowRestoreBusy / CompleteRestoreBanner / StopWorkspaceRestore`；`restoringWorkspace` 保护 `ShowSessionOffer`，停止与工具栏取消共用 `workspaceOperation`。
 - 测试：`WorkspaceTests` 策略分类；`WorkspaceUiTests.RestoreRetryUiTests`（瞬时失败重试、等待期间停止、永久失败继续）；`WorkspaceService.CreateFailures` fake 注入、`RestoreRetryDelay` 测试注入。
 - 标签右键“在右侧新建”：`MainForm.PopulateTabMenu` → `QueueCreateAtRightFromMenu` → `CreateTabAtRightAsync` / `CreateTabCoreAsync(source, insertAfter)`；`AttachCreatedCore` 只按锚点插入，默认目录来自设置，不复制来源。
 - 关闭立即切换：`MainForm.Commands.CloseTabAsync` 在目录读取和 `RequestClose` 之前调用 `TabManagementPolicy.CloseSuccessor` + `controller.Activate`，仍保留关闭中标签与恢复日志直到身份消失。

@@ -43,10 +43,19 @@ namespace ExplorerTabs.Tests
             Check(!Directory.Exists(root), "identity resolution does not create or migrate data");
             Check(Throws(() => ProductIdentity.GetStateDirectory(" ")) is ArgumentException, "empty data root rejected");
             Check(Throws(() => ProductIdentity.GetMutexName("")) is ArgumentException, "empty mutex identity rejected");
+            Check(Throws(() => ProductIdentity.GetShowEventName("")) is ArgumentException, "empty activation identity rejected");
+            Check(Throws(() => ProductIdentity.GetShownEventName("")) is ArgumentException, "empty activation ack identity rejected");
             string user = "ExplorerTabs-test-" + Guid.NewGuid().ToString("N");
             string legacyMutex = @"Local\ExplorerTabHost." + user;
             Check(ProductIdentity.GetMutexName(user) == legacyMutex, "new and legacy versions use the same per-user mutex");
             Check(ProductIdentity.GetMutexName(user) != ProductIdentity.GetMutexName(user + "-other"), "different users retain separate identities");
+            Check(ProductIdentity.GetShowEventName(user) == @"Local\ExplorerTabHost.Show." + user,
+                "second-launch activation signal uses a per-user named event");
+            Check(ProductIdentity.GetShownEventName(user) == @"Local\ExplorerTabHost.Shown." + user &&
+                ProductIdentity.GetShownEventName(user) != ProductIdentity.GetShowEventName(user),
+                "activation acknowledgement uses its own per-user named event");
+            Check(ProductIdentity.GetShowEventName(user) != ProductIdentity.GetShowEventName(user + "-other"),
+                "different users cannot wake each other's host");
             using (var oldHost = new Mutex(true, legacyMutex, out bool created))
             {
                 Check(created, "mutex compatibility test uses its own synthetic identity");

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
@@ -50,6 +51,9 @@ namespace ExplorerTabs.App
                 catch (AbandonedMutexException) { acquired = true; }
                 if (!acquired)
                 {
+                    bool activated = TryActivateRunningInstance(user, out bool acknowledged, out bool messagePosted);
+                    log.Write("Secondary launch; activation signal=" + activated + "; message=" + messagePosted + "; acknowledged=" + acknowledged);
+                    if (activated) return 0;
                     MessageBox.Show("已有宿主（当前版或旧版）在运行。请先在该程序中分离窗口并退出。", "ExplorerTabs");
                     return 1;
                 }
@@ -93,8 +97,40 @@ namespace ExplorerTabs.App
                         log.Write("Unhandled UI exception", e.Exception);
                         form.ReportError("发生异常，程序未退出。请先分离所有窗口。", e.Exception);
                     };
-                    messageLoopStarted = true;
-                    Application.Run(form);
+                    // A second launch wakes this listener instead of showing the old "already
+                    // running" message, so a host hidden to the tray can always be restored.
+                    using (var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ProductIdentity.GetShowEventName(user)))
+                    using (var shownEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ProductIdentity.GetShownEventName(user)))
+                    using (var stopListening = new ManualResetEventSlim(false))
+                    {
+                        var listener = new Thread(() =>
+                        {
+                            log.Write("Activation listener started");
+                            try
+                            {
+                                while (!stopListening.IsSet && showEvent.WaitOne(500))
+                                {
+                                    try { form?.ShowFromSecondInstance(() => shownEvent.Set()); }
+                                    catch (Exception error)
+                                    {
+                                        log.Write("Activation listener dispatch failed", error);
+                                        try { shownEvent.Set(); } catch (ObjectDisposedException) { }
+                                    }
+                                }
+                            }
+                            catch (Exception error) { log.Write("Activation listener stopped", error); }
+                        }) { IsBackground = true, Name = "ExplorerTabs activation listener" };
+                        listener.Start();
+                        try
+                        {
+                            messageLoopStarted = true;
+                            Application.Run(form);
+                        }
+                        finally
+                        {
+                            stopListening.Set(); showEvent.Set(); listener.Join(1500);
+                        }
+                    }
                     return 0;
                 }
                 catch (Exception error)
@@ -107,6 +143,61 @@ namespace ExplorerTabs.App
                 }
                 finally { mutex.ReleaseMutex(); }
             }
+        }
+
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+        private const int AsfwAny = -1;
+
+        private static bool TryActivateRunningInstance(string user, out bool acknowledged, out bool messagePosted)
+        {
+            acknowledged = false;
+            // Independent of the event listener: also raise the host window directly and
+            // post a registered message so a busy UI queue cannot swallow the request.
+            messagePosted = TryPostActivationMessage();
+            try
+            {
+                using (var showEvent = EventWaitHandle.OpenExisting(ProductIdentity.GetShowEventName(user)))
+                using (var shownEvent = EventWaitHandle.OpenExisting(ProductIdentity.GetShownEventName(user)))
+                {
+                    // The newly launched process received the user's input, so it can grant the
+                    // already-running host permission to take the foreground window.
+                    AllowSetForegroundWindow(AsfwAny);
+                    showEvent.Set();
+                    // Stay alive briefly so the foreground permission remains valid while the
+                    // host restores and activates its window.
+                    acknowledged = shownEvent.WaitOne(2500);
+                    return true;
+                }
+            }
+            catch (WaitHandleCannotBeOpenedException) { return messagePosted; }
+            catch (UnauthorizedAccessException) { return messagePosted; }
+        }
+
+        private static bool TryPostActivationMessage()
+        {
+            IntPtr host = FindRunningHostWindow();
+            if (host == IntPtr.Zero) return false;
+            NativeWindowApi.ActivateHostWindow(host);
+            return NativeWindowApi.PostActivationMessage(host);
+        }
+
+        private static IntPtr FindRunningHostWindow()
+        {
+            int self = Process.GetCurrentProcess().Id;
+            foreach (var process in Process.GetProcessesByName("ExplorerTabs"))
+            {
+                try
+                {
+                    if (process.Id == self) continue;
+                    // Enumerate by process id so a tray-hidden host (MainWindowHandle == 0)
+                    // can still be found; the largest ownerless window is our main form.
+                    IntPtr hwnd = NativeWindowApi.FindHostWindow(process.Id);
+                    if (hwnd != IntPtr.Zero) return hwnd;
+                }
+                catch (InvalidOperationException) { }
+                finally { process.Dispose(); }
+            }
+            return IntPtr.Zero;
         }
 
         private static NativeWindowApi CreateWindowApi(AppLog log) => new NativeWindowApi(

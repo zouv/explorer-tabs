@@ -37,7 +37,7 @@ namespace ExplorerTabs.App
             if (modalDepth > 0 && action != GlobalHotkeyAction.ShowHost) return;
             switch (action)
             {
-                case GlobalHotkeyAction.HideToTray: HideHostForHotkey(); break;
+                case GlobalHotkeyAction.HideToTray: HideHostToTray(); break;
                 case GlobalHotkeyAction.MinimizeHost: MinimizeHostForHotkey(); break;
                 default: ShowHostFromHotkey(); break;
             }
@@ -48,17 +48,18 @@ namespace ExplorerTabs.App
             try { controller.SetActiveVisible(false); } catch (Exception error) { log.Write("Minimize active window for hotkey failed", error); }
             WindowState = FormWindowState.Minimized;
             SyncShortcutScope();
-            HideTrayIcon();
+            SyncTrayIcon();
             log.Write("Host minimized by global hotkey");
         }
-        private void HideHostForHotkey()
+        /// <summary>Hides the host and the active Explorer without closing or detaching any session.</summary>
+        private void HideHostToTray()
         {
             CaptureWindowPlacement(true);
             try { controller.SetActiveVisible(false); } catch (Exception error) { log.Write("Hide active window for hotkey failed", error); }
             Hide();
             SyncShortcutScope();
             ShowTrayIcon();
-            log.Write("Host hidden by global hotkey");
+            log.Write("Host hidden to system tray");
         }
         private void ShowHostFromHotkey()
         {
@@ -78,8 +79,53 @@ namespace ExplorerTabs.App
             try { if (CanPresentExplorer) { controller.SetActiveVisible(true); controller.LayoutActive(CurrentBounds(), true); } }
             catch (Exception error) { log.Write("Restore active window from hotkey failed", error); }
             SyncShortcutScope();
-            HideTrayIcon();
-            log.Write("Host shown by global hotkey");
+            SyncTrayIcon();
+            log.Write("Host shown");
+        }
+        internal void ShowFromSecondInstance(Action? completed = null)
+        {
+            if (IsDisposed || Disposing) { completed?.Invoke(); return; }
+            log.Write("Second launch activation requested");
+            // Do not wait for the UI queue: a long native operation must not make the
+            // second launch look ignored. Raise the OS window first, then update state.
+            try
+            {
+                if (IsHandleCreated)
+                {
+                    bool raised = NativeWindowApi.ActivateHostWindow(Handle);
+                    log.Write("Second launch foreground raised=" + raised);
+                }
+            }
+            catch (Exception error) { log.Write("Second launch foreground failed", error); }
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (!IsDisposed && !Disposing && !closing && !exitPreparing) ShowHostFromHotkey();
+                    completed?.Invoke();
+                }));
+            }
+            catch (InvalidOperationException) { completed?.Invoke(); }
+        }
+        /// <summary>User close gestures hide instead of exiting while the tray preference is on.
+        /// Programmatic close (menus, package close, Windows shutdown) still uses WM_CLOSE.</summary>
+        private void RequestUserClose()
+        {
+            if (settings.HideToTrayOnGlobalHotkey)
+            {
+                if (CanHideToTrayNow()) HideHostToTray();
+                return;
+            }
+            if (IsDisposed || !Visible || closing || exitPreparing || disposingUi) return;
+            RequestExitByClosingSessions();
+        }
+        private bool CanHideToTrayNow() =>
+            !IsDisposed && Visible && !closing && !exitPreparing && !disposingUi && modalDepth == 0;
+        private void SyncTrayIcon()
+        {
+            // Never remove the only way back while the host is hidden.
+            if (settings.HideToTrayOnGlobalHotkey || !Visible) ShowTrayIcon();
+            else HideTrayIcon();
         }
         private void ShowTrayIcon()
         {

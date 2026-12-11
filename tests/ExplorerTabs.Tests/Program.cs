@@ -782,6 +782,21 @@ namespace ExplorerTabs.Tests
                 void Refresh() => type.GetMethod("RefreshTabs", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null);
                 Button ButtonFor(WindowSession session) => TabControls(strip).Cast<Button>().Single(b =>
                     (WindowSession)b.GetType().GetProperty("Session")!.GetValue(b)! == session);
+                int CountMarkInk(Button button)
+                {
+                    using (var bitmap = new Bitmap(button.Width, button.Height))
+                    {
+                        button.DrawToBitmap(bitmap, button.ClientRectangle);
+                        int count = 0;
+                        for (int x = 0; x < bitmap.Width; x++)
+                            for (int y = 0; y < bitmap.Height; y++)
+                            {
+                                var pixel = bitmap.GetPixel(x, y);
+                                if (pixel.R == 62 && pixel.G == 78 && pixel.B == 99) count++;
+                            }
+                        return count;
+                    }
+                }
                 int TabCount() => TabControls(strip).Length;
                 bool Interacting() => (bool)stripType.GetProperty("IsInteracting")!.GetValue(strip)!;
                 Refresh(); form.Width = form.MinimumSize.Width; MakeHidden(form);
@@ -795,6 +810,12 @@ namespace ExplorerTabs.Tests
                 var tips = (ToolTip)stripType.GetField("tips", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(strip)!;
                 Check(tips.GetToolTip(ButtonFor(first)).Contains(@"目录：D:\Cached"),
                     "tab tooltip reads the cached Explorer directory");
+                host.Activate(second, Bounds); Refresh();
+                host.SetMark(first, 2); Refresh();
+                int markedInk = CountMarkInk(ButtonFor(first));
+                Check(markedInk > 0, "marked tab paints a darker digit inside the folder icon");
+                host.SetMark(first, -1); Refresh();
+                Check(CountMarkInk(ButtonFor(first)) == 0, "removing the mark clears the folder digit");
                 var closeButton = ButtonFor(second);
                 closeButton.GetType().GetMethod("OnMouseEnter", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(closeButton, new object[] { EventArgs.Empty });
                 var hitClose = closeButton.GetType().GetMethod("HitClose", BindingFlags.Instance | BindingFlags.NonPublic)!;

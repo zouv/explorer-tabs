@@ -74,6 +74,8 @@ namespace ExplorerTabs.Core
         public DateTime? CloseRequestedUtc { get; internal set; }
         // Host-only label. Never changes the native window caption, directory or recovery identity.
         public string? CustomTitle { get; internal set; }
+        /// <summary>Host-only number mark (0-9); -1 = unmarked. Never persisted or part of window identity.</summary>
+        public int MarkSlot { get; internal set; } = -1;
         public string DisplayTitle => CustomTitle ?? Title;
         public WindowIdentity Identity => Snapshot.Identity;
         internal WindowSession(WindowSnapshot snapshot)

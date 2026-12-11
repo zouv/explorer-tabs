@@ -438,6 +438,54 @@ namespace ExplorerTabs.Core
             else NativeMethods.SetForegroundWindow(snapshot.Identity.Hwnd); // User-initiated only; may be denied.
         }
 
+        private static readonly uint activationMessage = NativeMethods.RegisterWindowMessage("ExplorerTabs.Activate");
+        /// <summary>Registered WM_APP-range message used by a second launch to ask the host to show.</summary>
+        public static uint ActivationMessage => activationMessage;
+        public static bool PostActivationMessage(IntPtr hwnd) =>
+            activationMessage != 0 && NativeMethods.PostMessage(hwnd, activationMessage, IntPtr.Zero, IntPtr.Zero);
+
+        /// <summary>Finds the largest ownerless top-level window of our own host process.
+        /// Used only by a second launch to activate the existing host; never for Explorer targets.</summary>
+        public static IntPtr FindHostWindow(int processId)
+        {
+            IntPtr best = IntPtr.Zero;
+            long bestArea = 0;
+            NativeMethods.EnumWindows((hwnd, _) =>
+            {
+                NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
+                if (pid != processId) return true;
+                if (NativeMethods.GetWindow(hwnd, NativeMethods.GwOwner) != IntPtr.Zero) return true;
+                if (!NativeMethods.GetWindowRect(hwnd, out var rect)) return true;
+                long area = (long)Math.Max(0, rect.Right - rect.Left) * Math.Max(0, rect.Bottom - rect.Top);
+                if (area > bestArea) { bestArea = area; best = hwnd; }
+                return true;
+            }, IntPtr.Zero);
+            return best;
+        }
+
+        /// <summary>Best-effort foreground activation for a tray-hidden or background host.
+        /// Used only for an explicit user-initiated show request, never for Explorer focus.</summary>
+        public static bool ActivateHostWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || !NativeMethods.IsWindow(hwnd)) return false;
+            // SW_RESTORE would un-maximize a normal maximized host; only restore when iconic.
+            NativeMethods.ShowWindow(hwnd, NativeMethods.IsIconic(hwnd) ? 9 : 5); // SW_RESTORE / SW_SHOW
+            IntPtr foreground = NativeMethods.GetForegroundWindow();
+            uint foregroundThread = foreground == IntPtr.Zero ? 0 : NativeMethods.GetWindowThreadProcessId(foreground, out _);
+            uint currentThread = NativeMethods.GetCurrentThreadId();
+            bool attached = foregroundThread != 0 && foregroundThread != currentThread &&
+                NativeMethods.AttachThreadInput(currentThread, foregroundThread, true);
+            try
+            {
+                NativeMethods.BringWindowToTop(hwnd);
+                return NativeMethods.SetForegroundWindow(hwnd);
+            }
+            finally
+            {
+                if (attached) NativeMethods.AttachThreadInput(currentThread, foregroundThread, false);
+            }
+        }
+
         public static string ReadTitle(IntPtr hwnd)
         {
             var text = new StringBuilder(1024);

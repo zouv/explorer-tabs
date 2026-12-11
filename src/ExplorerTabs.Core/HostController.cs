@@ -210,6 +210,17 @@ namespace ExplorerTabs.Core
             session.CustomTitle = null;
         }
 
+        /// <summary>Assigns a 0-9 mark; each digit can only point at one live tab. -1 removes it.</summary>
+        public void SetMark(WindowSession session, int slot)
+        {
+            if (slot < -1 || slot > 9) throw new ArgumentOutOfRangeException(nameof(slot));
+            RequireSession(session);
+            if (slot >= 0)
+                foreach (var other in sessions.Where(s => s != session && s.MarkSlot == slot).ToArray())
+                    other.MarkSlot = -1;
+            session.MarkSlot = slot;
+        }
+
         public IReadOnlyList<string> DetachTabs(WindowSession anchor, TabDetachScope scope)
         {
             var targets = TabManagementPolicy.Select(Sessions, anchor, scope);

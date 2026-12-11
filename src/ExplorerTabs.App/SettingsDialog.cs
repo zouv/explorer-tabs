@@ -9,18 +9,21 @@ namespace ExplorerTabs.App
 {
     internal sealed class SettingsDialog : ShellDialog
     {
+        private const int CheckTextIndent = 28;
+        private const string GlobalHotkeyHintText =
+            "点击输入框后按下组合键（Ctrl / Alt / Shift + 字母、数字或 F1–F12）；Esc 清空停用。";
         private readonly ComboBox mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
-        private readonly ThemedCheckBox shortcuts = new ThemedCheckBox("启用宿主快捷键（仅当前宿主 / 标签前台生效）");
-        private readonly ThemedCheckBox wrap = new ThemedCheckBox("多行标签栏（Wrap Tabs）");
+        private readonly ThemedCheckBox shortcuts = new ThemedCheckBox("启用宿主快捷键");
+        private readonly ThemedCheckBox wrap = new ThemedCheckBox("多行标签栏");
         private readonly NumericUpDown maximumRows = new NumericUpDown
         { Minimum = 2, Maximum = 8, Width = 80, BorderStyle = BorderStyle.None, TextAlign = HorizontalAlignment.Center };
-        private readonly ThemedCheckBox remember = new ThemedCheckBox("自动保存会话，启动时提供恢复入口（不自动重开窗口）");
+        private readonly ThemedCheckBox remember = new ThemedCheckBox("自动保存会话");
         private readonly TextBox directory = new TextBox { MaxLength = 4096, BorderStyle = BorderStyle.None };
         private readonly TextBox globalHotkey = new TextBox
         { ReadOnly = true, BorderStyle = BorderStyle.None, ShortcutsEnabled = false, Cursor = Cursors.Hand };
         private readonly Label error = new Label
         { Dock = DockStyle.Fill, ForeColor = Color.Firebrick, BackColor = Color.White, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
-        private readonly ThemedCheckBox hideToTrayOnGlobalHotkey = new ThemedCheckBox("切后台时隐藏到系统托盘");
+        private readonly ThemedCheckBox hideToTrayOnGlobalHotkey = new ThemedCheckBox("隐藏到系统托盘");
         private readonly Label globalHotkeyHint = new Label();
         private readonly Label directoryHint = new Label();
         private readonly DataGridView bindings = new DataGridView
@@ -53,18 +56,21 @@ namespace ExplorerTabs.App
             directory.Text = FolderTarget.Display(current.NewTabDirectory);
             globalHotkey.Text = current.GlobalHotkey ?? "";
             hideToTrayOnGlobalHotkey.Checked = current.HideToTrayOnGlobalHotkey;
-            globalHotkey.Enter += (_, __) => { globalHotkeyHint.Text = "请按下新的组合键（Esc 清空，点击其它位置结束）。"; };
-            globalHotkey.Leave += (_, __) => globalHotkeyHint.Text = "点击输入框后按下组合键（Ctrl / Alt / Shift + 字母、数字或 F1–F12）；Esc 清空停用。";
+            globalHotkey.Enter += (_, __) => { globalHotkeyHint.Text = "请按下新的组合键；Esc 清空。"; };
+            globalHotkey.Leave += (_, __) => globalHotkeyHint.Text = GlobalHotkeyHintText;
             styleHotkeyHint();
             directoryHint.Dock = DockStyle.Fill; directoryHint.ForeColor = HostTheme.MutedText; directoryHint.AutoSize = false;
+            directoryHint.TextAlign = ContentAlignment.MiddleLeft; directoryHint.AutoEllipsis = true;
 
             userPreset = new PresetButton("用户目录");
-            thisPcPreset = new PresetButton("我的电脑");
+            thisPcPreset = new PresetButton("此电脑");
             documentsPreset = new PresetButton("文档");
             downloadsPreset = new PresetButton("下载");
-            var custom = new PresetButton("自定义…") { Width = 92 };
-            foreach (var preset in new[] { userPreset, thisPcPreset, documentsPreset, downloadsPreset })
-                preset.Click += (_, __) => ChooseDirectory(((PresetButton)preset).Text);
+            var custom = new PresetButton("自定义…");
+            userPreset.Click += (_, __) => SetDirectory(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            thisPcPreset.Click += (_, __) => SetDirectory("此电脑");
+            documentsPreset.Click += (_, __) => SetDirectory(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            downloadsPreset.Click += (_, __) => SetDirectory(DownloadsPath());
             custom.Click += (_, __) => BrowseDirectory();
             var presetRow = new FlowLayoutPanel
             { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.White };
@@ -96,14 +102,21 @@ namespace ExplorerTabs.App
 
             // 常规
             var general = Page();
-            Row(general, Note((persistent ? "设置保存在本机，正常退出时记住窗口布局。" : "设置存储不可用，本次修改只在当前运行生效。") + "\n" +
-                (hasTabs ? "挂载模式需先分离全部标签才能更改。" : "不会自动捕获窗口。会话恢复需您主动触发。")), 64);
-            Row(general, Section("启动与挂载"), 34);
-            Row(general, FormRow("挂载模式", new FieldHost(mode)), 42);
-            Row(general, shortcuts, 34);
-            Row(general, remember, 34);
-            Row(general, Section("新建标签目录"), 34);
-            Row(general, presetRow, 38);
+            Row(general, PageTitle("常规"), 32);
+            Row(general, PageSubtitle(persistent
+                ? "设置保存在本机，正常退出时记住窗口布局。"
+                : "设置存储不可用，本次修改只在当前运行生效。", persistent ? HostTheme.MutedText : Color.Firebrick), 24);
+            Gap(general, 6);
+            Row(general, SectionHeader("启动与行为"), 32);
+            Row(general, FormRow("挂载模式", new FieldHost(mode)), 40);
+            if (hasTabs) Row(general, Hint("有打开的标签时，需先分离全部标签才能切换。", 120), 24);
+            Row(general, shortcuts, 30);
+            Row(general, Hint("仅当 ExplorerTabs 或当前标签位于前台时生效。", CheckTextIndent), 22);
+            Row(general, remember, 30);
+            Row(general, Hint("启动时提供恢复入口，不会自动重开窗口。", CheckTextIndent), 22);
+            Gap(general, 14);
+            Row(general, SectionHeader("新建标签目录"), 32);
+            Row(general, presetRow, 36);
             var pathRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White };
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
@@ -111,25 +124,30 @@ namespace ExplorerTabs.App
             var browse = new ActionButton("浏览…") { Dock = DockStyle.Top, Height = 30 };
             browse.Click += (_, __) => BrowseDirectory();
             pathRow.Controls.Add(pathField, 0, 0); pathRow.Controls.Add(browse, 1, 0);
-            Row(general, pathRow, 42);
-            Row(general, directoryHint, 26);
+            Row(general, pathRow, 38);
+            Row(general, directoryHint, 24);
             Spacer(general);
             pages.General = general;
 
             // 标签栏
             var tabs = Page();
-            Row(tabs, Section("多行标签栏"), 34);
-            Row(tabs, wrap, 34);
-            Row(tabs, FormRow("最多可见行数", new FieldHost(maximumRows)), 42);
-            Row(tabs, Note("关闭多行时标签保持单行并可横向滚动；开启后按窗口宽度自动换行，超过可见行数可滚动。\n" +
-                "多行默认关闭。"), 72);
+            Row(tabs, PageTitle("标签栏"), 32);
+            Row(tabs, PageSubtitle("决定标签的换行与滚动方式。", HostTheme.MutedText), 24);
+            Gap(tabs, 6);
+            Row(tabs, SectionHeader("多行标签栏"), 32);
+            Row(tabs, wrap, 30);
+            Row(tabs, Hint("关闭时保持单行并横向滚动；开启后按窗口宽度换行，超出可见行数可纵向滚动。", CheckTextIndent), 22);
+            Row(tabs, FormRow("最多可见行数", new FieldHost(maximumRows), 120), 40);
             Spacer(tabs);
             pages.Tabs = tabs;
 
             // 快捷键
             var keys = Page();
-            Row(keys, Section("全局快捷键"), 34);
-            Row(keys, Note("其他程序前台时呼出；ExplorerTabs 前台时切后台。留空表示停用。"), 44);
+            Row(keys, PageTitle("快捷键"), 32);
+            Row(keys, PageSubtitle("全局快捷键在任意程序生效；宿主快捷键仅在本应用前台生效。", HostTheme.MutedText), 24);
+            Gap(keys, 6);
+            Row(keys, SectionHeader("全局快捷键"), 32);
+            Row(keys, Hint("其他程序前台时呼出；本应用前台时切回后台；留空停用。"), 22);
             var hotkeyRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.White };
             hotkeyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
             hotkeyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -139,23 +157,19 @@ namespace ExplorerTabs.App
             var clearHotkey = new ActionButton("清除") { Dock = DockStyle.Top, Height = 30 };
             clearHotkey.Click += (_, __) => { globalHotkey.Text = ""; globalHotkey.Focus(); };
             hotkeyRow.Controls.Add(clearHotkey, 2, 0);
-            Row(keys, hotkeyRow, 42);
-            Row(keys, globalHotkeyHint, 40);
-            Row(keys, hideToTrayOnGlobalHotkey, 34);
-            Row(keys, new Label { Text = "默认不勾选：最小化并保留任务栏按钮。勾选后隐藏到系统托盘。",
-                ForeColor = HostTheme.MutedText, AutoSize = false }, 36);
-            Row(keys, Section("宿主快捷键"), 34);
+            Row(keys, hotkeyRow, 40);
+            Row(keys, globalHotkeyHint, 22);
+            Row(keys, hideToTrayOnGlobalHotkey, 30);
+            Row(keys, Hint("开启后始终显示托盘图标；关闭窗口或快捷键切后台时隐藏到托盘，菜单退出项仍会退出。", CheckTextIndent), 22);
+            Gap(keys, 14);
+            var reset = new ActionButton("恢复默认快捷键") { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6) };
+            reset.Click += (_, __) => Fill(HostShortcutCatalog.Defaults());
+            Row(keys, SectionHeader("宿主快捷键", reset), 32);
+            Row(keys, Hint("点击组合可修改；空白表示禁用，重复组合不能保存。默认保留 Explorer 的 F2 重命名。"), 22);
             var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(1) };
             gridHost.Paint += (_, e) => { using (var pen = new Pen(HostTheme.FieldBorder)) e.Graphics.DrawRectangle(pen, 0, 0, gridHost.Width - 1, gridHost.Height - 1); };
             gridHost.Controls.Add(bindings);
             Row(keys, gridHost, 200);
-            Row(keys, Note("点击右侧组合可修改；空白表示禁用。重复组合不能保存。\n" +
-                "可通过“搜索标签”查找已打开的标签，通过“命令面板”执行操作。\n默认保留 Explorer 的 F2 文件重命名。"), 58);
-            var resetRow = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            var reset = new ActionButton("恢复默认快捷键") { Dock = DockStyle.Right, Width = 140, Height = 30 };
-            reset.Click += (_, __) => Fill(HostShortcutCatalog.Defaults());
-            resetRow.Controls.Add(reset);
-            Row(keys, resetRow, 34);
             // Keep every row accessible on small screens and at higher DPI.
             keys.Dock = DockStyle.Top; keys.AutoSize = true; keys.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             pages.Keys = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, AutoScroll = true };
@@ -186,7 +200,12 @@ namespace ExplorerTabs.App
 
         private Control BuildFooter()
         {
-            var footer = new Panel { Dock = DockStyle.Bottom, Height = 66, BackColor = Color.White, Padding = new Padding(20, 12, 20, 12) };
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Color.White, Padding = new Padding(20, 16, 20, 16) };
+            footer.Paint += (_, e) =>
+            {
+                using (var pen = new Pen(Color.FromArgb(226, 232, 240)))
+                    e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
+            };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 200, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.White };
             var cancel = new ActionButton("取消") { DialogResult = DialogResult.Cancel, Width = 90, Height = 32 };
             var save = new ActionButton("保存", true) { Width = 90, Height = 32 };
@@ -201,15 +220,12 @@ namespace ExplorerTabs.App
         {
             pages.General.Visible = index == 0; pages.Tabs.Visible = index == 1; pages.Keys.Visible = index == 2;
             pages.GeneralNav.Selected = index == 0; pages.TabsNav.Selected = index == 1; pages.KeysNav.Selected = index == 2;
-            if (index == 2) globalHotkeyHint.Text = "点击输入框后按下组合键（Ctrl / Alt / Shift + 字母、数字或 F1–F12）；Esc 清空停用。";
+            if (index == 2) globalHotkeyHint.Text = GlobalHotkeyHintText;
         }
 
-        private void ChooseDirectory(string preset)
+        private void SetDirectory(string value)
         {
-            if (preset == "用户目录") directory.Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            else if (preset == "我的电脑") directory.Text = "此电脑";
-            else if (preset == "文档") directory.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            else if (preset == "下载") directory.Text = DownloadsPath();
+            directory.Text = value;
             directory.Focus();
         }
         private void BrowseDirectory()
@@ -243,7 +259,9 @@ namespace ExplorerTabs.App
         }
         private void styleHotkeyHint()
         {
-            globalHotkeyHint.Dock = DockStyle.Fill; globalHotkeyHint.ForeColor = HostTheme.MutedText; globalHotkeyHint.AutoSize = false;
+            globalHotkeyHint.Dock = DockStyle.Fill; globalHotkeyHint.ForeColor = HostTheme.MutedText;
+            globalHotkeyHint.AutoSize = false; globalHotkeyHint.AutoEllipsis = true;
+            globalHotkeyHint.Padding = new Padding(120, 0, 0, 0);
         }
 
         private void SetupShortcutGrid()
@@ -330,25 +348,65 @@ namespace ExplorerTabs.App
         }
         private static void Spacer(TableLayoutPanel page)
         { page.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); page.RowCount++; }
-        private static TableLayoutPanel FormRow(string labelText, Control field)
+        private static void Gap(TableLayoutPanel page, int height) =>
+            Row(page, new Panel { BackColor = Color.White }, height);
+        private static TableLayoutPanel FormRow(string labelText, Control field, int fieldWidth = 0)
         {
             var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             row.Controls.Add(new Label { Text = labelText, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = HostTheme.Text }, 0, 0);
-            field.Dock = DockStyle.Top; field.Margin = Padding.Empty;
+            field.Margin = Padding.Empty;
+            if (fieldWidth > 0)
+            {
+                field.Dock = DockStyle.None;
+                field.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+                field.Width = fieldWidth; field.Height = 30;
+            }
+            else field.Dock = DockStyle.Top;
             row.Controls.Add(field, 1, 0);
             return row;
         }
-        private Label Section(string text) => new Label
+        private Label PageTitle(string text) => new Label
         {
             Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = HostTheme.Text,
-            Font = new Font(Font.FontFamily, 10.5F, FontStyle.Bold)
+            Font = new Font(Font.FontFamily, 14F, FontStyle.Bold)
         };
-        private static Label Note(string text) => new Label
+        private static Label PageSubtitle(string text, Color color) => new Label
         {
-            Text = text, Dock = DockStyle.Fill, BackColor = HostTheme.NoteBackground, ForeColor = HostTheme.MutedText,
-            Padding = new Padding(12, 10, 12, 10), AutoSize = false
+            Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = color,
+            BackColor = Color.White, AutoSize = false, AutoEllipsis = true
         };
+        private static Label Hint(string text, int indent = 0) => new Label
+        {
+            Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = HostTheme.MutedText,
+            BackColor = Color.White, AutoSize = false, AutoEllipsis = true, Padding = new Padding(indent, 0, 0, 0)
+        };
+        private Control SectionHeader(string text, Control? action = null)
+        {
+            int columns = action == null ? 1 : 2;
+            var panel = new TableLayoutPanel
+            { Dock = DockStyle.Fill, ColumnCount = columns, RowCount = 2, BackColor = Color.White, Margin = Padding.Empty };
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            if (action != null) panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 138));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 1));
+            panel.Controls.Add(new Label
+            {
+                Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = HostTheme.Text,
+                BackColor = Color.White, Padding = new Padding(0, 0, 0, 6),
+                Font = new Font(Font.FontFamily, 10.5F, FontStyle.Bold)
+            }, 0, 0);
+            if (action != null)
+            {
+                action.Dock = DockStyle.Fill;
+                action.Margin = new Padding(0, 0, 0, 5);
+                panel.Controls.Add(action, 1, 0);
+            }
+            var rule = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(226, 232, 240), Margin = Padding.Empty };
+            panel.Controls.Add(rule, 0, 1);
+            panel.SetColumnSpan(rule, columns);
+            return panel;
+        }
     }
 }

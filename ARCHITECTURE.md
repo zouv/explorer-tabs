@@ -26,30 +26,30 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 ## 1. 文件职责
 | 文件 | 职责 |
 |---|---|
-| src/ExplorerTabs.Core/ProductIdentity.cs | 产品名 ExplorerTabs；集中旧数据目录与跨版本单实例身份，不执行迁移 |
+| src/ExplorerTabs.Core/ProductIdentity.cs | 产品名 ExplorerTabs；集中旧数据目录、跨版本单实例身份与二次启动唤出事件名，不执行迁移 |
 | tests/ExplorerTabs.Tests/BrandingTests.cs、Fixtures/v0.6.1/ | 旧程序集生成的合成 JSON，字节级重序列化、改名元数据 / 资源与独立测试用户互斥 |
-| src/ExplorerTabs.App/Program.cs | 单实例 / DPI / 事故恢复，独立读取 settings.json 与 workspace.json；坏库禁用持久化 |
-| src/ExplorerTabs.App/MainForm.Chrome.cs | 无独立标题栏、原生 thick frame（薄 DWM 边框 + 不可见缩放边距）、顶部边框并入客户区并用同色带上报缩放 / 最大化工作区、标签栏 / 工具栏空白拖动、窗口按钮、托管应用菜单与图标资源 |
+| src/ExplorerTabs.App/Program.cs | 单实例（二次启动经 per-user 命名事件 + 注册消息 + 直接前台唤出）/ DPI / 事故恢复，独立读取 settings.json 与 workspace.json；坏库禁用持久化 |
+| src/ExplorerTabs.App/MainForm.Chrome.cs | 无独立标题栏、原生 thick frame（薄 DWM 边框 + 不可见缩放边距）、顶部边框并入客户区并用同色带上报缩放 / 最大化工作区、标签栏 / 工具栏空白拖动、窗口按钮（关闭按托盘偏好隐藏或退出）、SC_CLOSE 拦截、托管应用菜单与图标资源 |
 | src/ExplorerTabs.App/ModernControls.cs | GDI+ 矢量图标、图标 / 文字按钮、菜单配色、SidebarButton / ThemedCheckBox / FieldHost / PresetButton、DialogStyle / DialogTitleBar 无边框弹窗、同一 GraphicsPath 生成的外 / 内圆角、实色 1px 边框环、欢迎页 ResizeRedraw、PendingCreationPanel 等待转圈（可选停止 / 结果按钮、两行提示）；不依赖 SVG 运行库 |
 | src/ExplorerTabs.App/AboutDialog.cs | 应用介绍：嵌入图标、程序集版本、作者 @zouv、简短说明与关闭按钮；沿用 ShellDialog 边框 / 圆角 |
-| src/ExplorerTabs.App/MainForm.cs | 接管、激活、分离、创建、轮询、模态范围与 UI 状态同步；新建立即显示等待页并在失败 / 取消时恢复原活动窗口；在右侧新建只按锚点插入、使用默认目录而不复制来源；退出并保留窗口成功后清除已保存会话 |
+| src/ExplorerTabs.App/MainForm.cs | 接管、激活、分离、创建、轮询、模态范围与 UI 状态同步；新建立即显示等待页并在失败 / 取消时恢复原活动窗口；在右侧新建只按锚点插入、使用默认目录而不复制来源；退出并保留窗口成功后清除已保存会话；标签右键“标记快捷键”与 Ctrl+数字定位（标记为宿主内存态，关闭标签即消失） |
 | src/ExplorerTabs.App/MainForm.WorkspaceUi.cs | 工具栏 / 加入 / 分离 / 收藏 / 会话菜单、共享能力判断 / 退出项 / 动态标题；“加入全部窗口”批量加入、快照直接打开、管理入口；菜单所有权 / 延后释放模态 scope、失效原窗口 / 显式重开会话自适应横条与 QueueUi；恢复进度 / 等待重试 / 停止 / 结果在内容区等待页 |
 | src/ExplorerTabs.App/LibraryManagerDialog.cs、DirectoryInputDialog.cs | “管理收藏与标签组”：收藏目录 / 标签组两页，两类列表与组内目录支持拖拽排序（库顺序即菜单顺序）；标签组右侧行尾 × 删除组内标签（保持 1–100 与 ActiveIndex 合法，删除列必须存在子项才触发 DrawSubItem）；“收藏目录…”与“添加 / 编辑目录”先弹 DirectoryInputDialog（手输绝对路径、系统选择器或从当前标签目录选择）；修改留在私有副本，保存或打开时由宿主统一校验持久化，取消丢弃 |
 | src/ExplorerTabs.App/MenuDismissMonitor.cs | 托管菜单打开期间安装 WH_MOUSE_LL 只读取点击坐标；点击菜单 / 子菜单外（含嵌入 Explorer）关闭菜单，不吞事件；非可见 probe 菜单不安装，失败降级为标准关闭 |
 | src/ExplorerTabs.App/MainForm.WorkspacePersistence.cs | 按标签数预算的有界串行目录捕获、完整会话保存、串行显式恢复（Shell 未就绪时可见等待与退避重试、可停止）、自动保存静默、退出独立 30 秒上限 |
 | src/ExplorerTabs.App/MainForm.Commands.cs | 精确关闭、150ms 目录等待、75ms 指定目标确认、读取前立即左邻聚焦 / 消失后清理重开栈、标签搜索、命令面板与路由 |
 | src/ExplorerTabs.App/QuickPickerDialog.cs | 双行搜索列表，AND 分词、键盘导航、无匹配与 Esc |
-| src/ExplorerTabs.App/TabStrip.cs | 标签按钮 / 菜单按会话复用、即时新建占位 / 活动占位 / 关闭中状态；本地点击 / 拖动 / 悬停关闭按钮；自行测量与定位单行 / 多行标签，4 逻辑 px 自绘圆角滚动条（单行仅横向、多行超过行上限仅纵向），不使用原生 AutoScroll；缓存目录 Tooltip；尾部新建按钮紧贴最后一个标签（空间不足时优先微缩最后标签、否则随其一起换行），不参与标签测宽 / 排序；不接管文件拖放 |
-| src/ExplorerTabs.App/SettingsDialog.cs、RenameTabDialog.cs | 左导航设置（常规 / 标签栏 / 快捷键）、统一主题控件、目录预设（用户 / 此电脑 / 文档 / 下载 / 自定义）、全局快捷键捕获与校验、切后台隐藏到托盘勾选项、快捷键页滚动容器；标签别名 |
-| src/ExplorerTabs.App/GlobalHotkeys.cs、MainForm.GlobalHotkey.cs | RegisterHotKey / UnregisterHotKey / 占用探测；前台感知的呼出 / 最小化 / 可选托盘隐藏、托盘菜单 Opening 刷新并复用退出项、WM_HOTKEY 处理 |
-| src/ExplorerTabs.App/TabKeyboardHook.cs | 专用消息线程；前台 / 菜单判定，复制不可变 scope，回调只排队；托管 Explorer 焦点编辑框的 Ctrl+A 补发 EM_SETSEL |
+| src/ExplorerTabs.App/TabStrip.cs | 标签按钮 / 菜单按会话复用、即时新建占位 / 活动占位 / 关闭中状态；本地点击 / 拖动 / 悬停关闭按钮；文件夹图标中心叠加同色系深色数字标记；自行测量与定位单行 / 多行标签，4 逻辑 px 自绘圆角滚动条（单行仅横向、多行超过行上限仅纵向），不使用原生 AutoScroll；缓存目录 Tooltip；尾部新建按钮紧贴最后一个标签（空间不足时优先微缩最后标签、否则随其一起换行），不参与标签测宽 / 排序；不接管文件拖放 |
+| src/ExplorerTabs.App/SettingsDialog.cs、RenameTabDialog.cs | 左导航设置（常规 / 标签栏 / 快捷键）、内容页“页标题 + 分组标题 + 字段提示”分层与统一左列对齐、统一主题控件、目录预设（用户 / 此电脑 / 文档 / 下载 / 自定义）、全局快捷键捕获与校验、隐藏到系统托盘勾选项、快捷键页滚动容器（恢复默认在分组标题右侧）；标签别名 |
+| src/ExplorerTabs.App/GlobalHotkeys.cs、MainForm.GlobalHotkey.cs | RegisterHotKey / UnregisterHotKey / 占用探测；前台感知的呼出 / 最小化 / 可选托盘隐藏、关闭窗口隐藏到托盘、偏好开启时常驻托盘图标、二次启动事件 / 注册消息 / 直接前台唤出、托盘菜单 Opening 刷新并复用退出项、WM_HOTKEY 处理 |
+| src/ExplorerTabs.App/TabKeyboardHook.cs | 专用消息线程；前台 / 菜单判定，复制不可变 scope，回调只排队；数字标记命令由 HostShortcutPolicy 路由，未标记数字被消费但不跳转；托管 Explorer 焦点编辑框的 Ctrl+A 补发 EM_SETSEL |
 | src/ExplorerTabs.Core/EmbeddedInputPolicy.cs | 仅识别“物理 Ctrl+A + 活动嵌入 Explorer + 编辑框类名”的补发条件；不消费原始按键 |
-| src/ExplorerTabs.Core/HostController.cs、Models.cs | 身份与恢复日志先行的标签生命周期；Activate 可见性与回滚；PruneTargets 精确确认指定目标；关闭请求保留日志直到消失 |
+| src/ExplorerTabs.Core/HostController.cs、Models.cs | 身份与恢复日志先行的标签生命周期；Activate 可见性与回滚；PruneTargets 精确确认指定目标；关闭请求保留日志直到消失；SetMark 维护 0–9 一对一 Alt 标记 |
 | src/ExplorerTabs.Core/ExplorerCreation.cs | 独立创建与只读目录 STA 单飞；CreatedExplorer 呈现恢复 lease / 取消交接 |
 | src/ExplorerTabs.App/ShellExplorerBackend.cs | COM STA 后端、精确 Shell view / PIDL 匹配、原生 dual ABI；仅核验本次新建 HWND 后 Visible=false |
 | src/ExplorerTabs.Core/WorkspaceLibrary.cs | 会话 / 收藏 / 标签组模型、深复制、验证、原子库存储、搜索和行数策略 |
 | src/ExplorerTabs.Core/WorkspaceRestorePolicy.cs | 会话恢复失败的瞬时 / 永久分类、1 / 2 / 3 / 5 秒退避与可读原因；目录不可用专用异常（`ExplorerDirectoryUnavailableException`） |
-| src/ExplorerTabs.Core/HostShortcuts.cs | 23 操作（Tab1–9 = Ctrl+1–9、LastTab = Ctrl+0）、默认与候选组合、旧配置补命令、重复验证、物理 down/up / 注入 / repeat 策略 |
+| src/ExplorerTabs.Core/HostShortcuts.cs | 23 操作（Tab1–9 = Ctrl+1–9 跳到标记 1–9、LastTab = Ctrl+0 跳到标记 0）、默认与候选组合、旧配置补命令、重复验证、物理 down/up / 注入 / repeat 策略 |
 | src/ExplorerTabs.Core/WindowClosing.cs | identity 校验后 PostMessage(WM_CLOSE)，不 detach / Quit / kill |
 | src/ExplorerTabs.Core/FolderTarget.cs、AppSettings.cs | 普通目录 / “此电脑”token 验证；设置默认值兼容、GlobalHotkey / HideToTrayOnGlobalHotkey 可选字段、深复制与原子写盘 |
 | src/ExplorerTabs.App/MainForm.WindowPreferences.cs、src/ExplorerTabs.Core/WindowPlacementTracker.cs | 首次 OnLoad 缩放后恢复物理 Bounds；记住最后普通矩形 / 非最小化状态；最小化不写图标坐标，呼出保留最大化；自定义顶框导致 WinForms 恢复每次增高时，按记录的普通矩形用 SetWindowPos 校正且不把瞬态尺寸写回快照 |
@@ -95,6 +95,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | GlobalHotkeyDefinition.Normalize / TryParse / Conflicts | 仅 Ctrl/Alt/Shift + A–Z/0–9/F1–F12，至少一个修饰键；空值=停用；非法格式抛 ArgumentException；与宿主快捷键重复时拒绝 |
 | EmbeddedInputPolicy.IsSelectAll / IsEditClass | 仅物理 Ctrl+A key-down、非注入、精确 Ctrl 修饰且活动宿主可用；类名包含 Edit / RichEdit 才补发 EM_SETSEL；不改变快捷键策略与原始按键消费 |
 | GlobalHotkeyPolicy.Decide / WindowPlacementTracker.Capture | 前者纯决策 ShowHost / MinimizeHost / HideToTray；模态弹窗打开时仍允许 ShowHost（宿主在后台）并激活宿主拥有的弹窗，但不最小化 / 隐藏：宿主最小化会隐藏 owned 弹窗并使 WinForms 提前结束 ShowDialog（实测 DialogResult=Cancel），仅隐藏宿主则弹窗留在桌面；后者最小化时完全保留上次布局，最大化只改状态，普通状态只收有效非微型矩形；`tracked normal bounds` 以外部矩形为准，排除瞬态恢复尺寸 |
+| MainForm.RequestUserClose / WndProc(SC_CLOSE / ActivationMessage) / HideHostToTray / SyncTrayIcon / ShowFromSecondInstance、NativeWindowApi.ActivateHostWindow / PostActivationMessage | 勾选“隐藏到系统托盘”时，自绘 X 与 Alt+F4 / 系统关闭（WM_SYSCOMMAND SC_CLOSE）只隐藏宿主与活动 Explorer，不关闭或 detach 会话；程序化 Form.Close / WM_CLOSE（应用 / 托盘菜单退出、package CloseMainWindow）仍正常退出；托盘图标在偏好开启或宿主隐藏时保持可见；二次启动同时走 per-user 命名事件、注册消息和直接前台激活，避免 UI 忙或事件监听未处理时看起来无响应 |
 | GlobalHotkeyRegistration.Apply / Probe / Unregister | RegisterHotKey 绑定 HWND（MOD_NOREPEAT）；失败回滚旧组合；Probe 用独立 ID 试探占用；Dispose / HandleDestroyed 注销 |
 | IExplorerCreationBackend.IsAt / ShellViewReference.CurrentFolderIs | 虚拟目标创建后用当前视图 PIDL 与目标 PIDL 的 `ILIsEqual` 精确匹配；文件系统目标继续用 LocationURL 比对 |
 | HostShortcutPolicy.Handle | 物理 down/up 配对，repeat 不重触发，注入不消费；scope / create / switch / active 权限限制 |
@@ -103,7 +104,8 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | LibraryManagerDialog | 接收 WorkspaceLibrary 私有副本与当前标签目录快照（TabDirectoryChoice），Dirty 标记未提交编辑；收藏 / 标签组列表拖拽排序直接改变库顺序（收藏 / 标签组菜单同步）；标签组页右侧编辑组内标签（目录 / 别名 / 拖拽顺序 / 行尾 × 删除）并同步 ActiveIndex，始终保留 1–100 个；组内目录列表仅最后删除列自绘，其余子项走 DrawDefault（选中文字 / 焦点由原生绘制，避免自绘覆盖文字）；“收藏目录…”与“添加 / 编辑目录”先弹 DirectoryInputDialog（手输 / 浏览 / 当前标签）；保存或打开均返回 Result，打开同时返回 FavoriteToOpen / GroupToOpen；宿主先提交 Dirty 修改再排队打开，取消丢弃；弹窗不写盘、不操作 Explorer |
 | DirectoryInputDialog | 目录输入弹窗：手输绝对路径、打开系统文件夹选择器，或从宿主传入的当前标签目录下拉选择；确定时 FolderTarget.Normalize 并校验目录存在（“此电脑”token 除外），失败留在弹窗内显示原因；不打开 Explorer、不写盘 |
 | MenuDismissMonitor.Register / Unregister / IsInsideMenuTree | 仅可见托管菜单注册；WH_MOUSE_LL 只读取左 / 右键按下坐标，不做系统改动、不吞输入；菜单及可见子菜单内的点击放行，其余点击排队关闭对应菜单；钩子安装失败只记录并降级；Dispose 兜底卸载 |
-| HostShortcutCatalog.Upgrade / LastTab | 读取旧 settings.json 时按命令补齐默认绑定（如 Ctrl+0），保留已有自定义 / 禁用项，再执行数量与重复校验；Ctrl+1–9 严格对应第 1–9 个标签，LastTab 才跳最后一个 |
+| HostShortcutCatalog.Upgrade / Tab1–9 / LastTab | 读取旧 settings.json 时按命令补齐默认绑定（如 Ctrl+0），保留已有自定义 / 禁用项，再执行数量与重复校验；Ctrl+1–9 跳到标记 1–9、Ctrl+0 跳到标记 0，不再按标签位置或最后一个；数字命令可在设置中重绑或禁用 |
+| MainForm.SelectMarkedTab / HostController.SetMark / WindowSession.MarkSlot | 数字标记先标记后使用：只按 MarkSlot 查找 Attached 且未请求关闭的标签；未标记数字不跳转。0–9 一对一，重复标记自动从旧标签移除；标记是宿主内存态，不写盘、不改窗口身份，标签关闭 / 分离即消失 |
 | TabManagementPolicy.CloseSuccessor | 关闭请求发送后 / 活动标签消失后优先左邻再右邻；跳过恢复中 / 已请求关闭 / 同轮消失；关闭后台标签返回当前活动 |
 | TabStrip.SetTrailingControl / ShowPendingCreation / CompletePendingCreation / SetActivePending / MiddleClose / TooltipFor / TabButton.HitClose | 尾部动作控件不参与标签测宽 / 插入点，换行时与最后一个标签同排（优先微缩最后标签、必要时一起下移）；新建占位是唯一活动标签，完成 / 移除时清除活动占位；× 固定预留列、仅 Attached 可命中且不启动拖动；中键 / × 只触发关闭回调，由宿主复用精确 `WM_CLOSE`，不分离 / 不持久化；Tooltip 只读缓存目录 |
 | TabStrip 滚动 / 布局 | 不使用 AutoScroll 与原生 WS_HSCROLL / WS_VSCROLL；自绘 4 逻辑 px 圆角浮条，横向仅单行溢出、纵向仅多行超过 MaximumTabRows，两轴不会同时出现；ApplyScroll 统一钳制，Reveal / 拖动自动滚动 / 滚轮共用；滚动条按下由标签栏捕获处理，不启动窗口拖动 |

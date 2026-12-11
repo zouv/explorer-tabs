@@ -149,14 +149,16 @@ namespace ExplorerTabs.Tests
                     using (var appMenu = (ContextMenuStrip)UiCall(form, "CreateAppMenu")!)
                     {
                         var appTexts = appMenu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToArray();
-                        Check(appTexts.SequenceEqual(new[] { "设置…", "退出并保留窗口", "关闭所有标签并退出", "关于…" }),
-                            "app menu exposes settings, restore-and-exit, close, and about last in its own group");
+                        Check(appTexts.SequenceEqual(new[] { "设置…", "关于…", "退出并保留窗口", "关闭所有标签并退出" }),
+                            "app menu reaches settings and about first, then keeps the two exit actions last");
                         var settingsItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "设置…");
                         Check(settingsItem.ShortcutKeyDisplayString == "Ctrl+," && settingsItem.ShowShortcutKeys && !settingsItem.Text.Contains("Ctrl"),
                             "settings shortcut uses the right-aligned shortcut column instead of inline text");
-                        Check(appMenu.Items[appMenu.Items.Count - 1] is ToolStripMenuItem lastAppItem && lastAppItem.Text == "关于…" &&
-                            appMenu.Items[appMenu.Items.Count - 2] is ToolStripSeparator,
-                            "about is separated at the bottom of the app menu");
+                        Check(appMenu.Items.Count >= 6 && appMenu.Items[3] is ToolStripSeparator &&
+                            appMenu.Items[appMenu.Items.Count - 3] is ToolStripSeparator &&
+                            appMenu.Items[appMenu.Items.Count - 2] is ToolStripMenuItem retainExit && retainExit.Text == "退出并保留窗口" &&
+                            appMenu.Items[appMenu.Items.Count - 1] is ToolStripMenuItem closeExit && closeExit.Text == "关闭所有标签并退出",
+                            "about is separated from the exit actions in their own bottom group");
                         Check(!appTexts.Any(t => t.Contains("移动") || t.Contains("大小") || t.Contains("最小化") || t.Contains("最大化")),
                             "app menu no longer duplicates window layout commands");
                         var restoreItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "退出并保留窗口");

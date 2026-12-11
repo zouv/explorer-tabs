@@ -113,10 +113,15 @@ namespace ExplorerTabs.Tests
                 keyHost.Activate(keyHost.Sessions[0], Bounds);
                 using (var form = WorkspaceForm(keyHost, new WorkspaceService(), directory, new WorkspaceStore()))
                 {
+                    keyHost.SetMark(keyHost.Sessions[2], 9);
+                    keyHost.SetMark(keyHost.Sessions[5], 0);
                     PumpTask(WorkspaceTask(form, "ExecuteCommandAsync", HostCommand.Tab9));
-                    Check(keyHost.Active == keyHost.Sessions[8], "Ctrl+9 selects the ninth tab instead of the last");
+                    Check(keyHost.Active == keyHost.Sessions[2], "Ctrl+9 selects the tab marked 9, not the ninth tab");
                     PumpTask(WorkspaceTask(form, "ExecuteCommandAsync", HostCommand.LastTab));
-                    Check(keyHost.Active == keyHost.Sessions[9], "Ctrl+0 selects the last tab");
+                    Check(keyHost.Active == keyHost.Sessions[5], "Ctrl+0 selects the tab marked 0, not the last tab");
+                    var beforeUnmarked = keyHost.Active;
+                    PumpTask(WorkspaceTask(form, "ExecuteCommandAsync", HostCommand.Tab1));
+                    Check(keyHost.Active == beforeUnmarked, "an unmarked number shortcut does not fall back to a positional tab");
                 }
                 var disposedHost = new HostController(new FakeWindows(), new FakeStore()); var disposeService = new WorkspaceService { HoldCreate = true };
                 var disposed = WorkspaceForm(disposedHost, disposeService, directory, new WorkspaceStore());
@@ -490,6 +495,47 @@ namespace ExplorerTabs.Tests
                     Check(items.Last() == "管理收藏与标签组…" && menu.Items[menu.Items.Count - 2] is ToolStripSeparator,
                         "favorites management entry stays at the bottom in its own group");
                 }
+                var markOne = menuHost.Sessions[0]; var markTwo = Add(menuHost, 2);
+                menuHost.Activate(markOne, Bounds); UiCall(form, "RefreshTabs");
+                using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", markOne)!)
+                {
+                    var mark = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("标记快捷键"));
+                    var digits = mark.DropDownItems.OfType<ToolStripMenuItem>()
+                        .Where(i => i.Text != "移除标记").Select(i => i.Text.Substring(0, 1)).ToArray();
+                    Check(mark.Enabled && digits.SequenceEqual(new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }),
+                        "tab menu exposes a mark submenu for every Alt digit");
+                    Check(!mark.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text == "移除标记").Enabled,
+                        "remove-mark starts disabled for an unmarked tab");
+                    mark.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("2")).PerformClick();
+                }
+                Check(PumpUntil(() => markOne.MarkSlot == 2, 1000), "tab menu marks the selected digit");
+                using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", markOne)!)
+                {
+                    var mark = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("标记快捷键"));
+                    var current = mark.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("2"));
+                    Check(current.Checked && current.Text.Contains("当前") && mark.Text.Contains("Ctrl+2") &&
+                        mark.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text == "移除标记").Enabled,
+                        "marked digit shows checked/current state and enables removal");
+                    Check((bool)UiCall(form, "SelectMarkedTab", 2)! && menuHost.Active == markOne,
+                        "Ctrl+digit lookup selects the marked tab");
+                }
+                menuHost.SetMark(markTwo, 4); UiCall(form, "RefreshTabs");
+                using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", markOne)!)
+                {
+                    var other = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("标记快捷键"))
+                        .DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("4"));
+                    Check(!other.Checked && other.Text.Contains("其他标签") && other.ToolTipText.Contains(markTwo.DisplayTitle),
+                        "the mark submenu shows digits used by other tabs, not only the current tab");
+                }
+                using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", markTwo)!)
+                    menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("标记快捷键"))
+                        .DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("2")).PerformClick();
+                Check(PumpUntil(() => markTwo.MarkSlot == 2 && markOne.MarkSlot == -1, 1000),
+                    "reusing a digit moves the mark to the new tab");
+                using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", markTwo)!)
+                    menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text.StartsWith("标记快捷键"))
+                        .DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Text == "移除标记").PerformClick();
+                Check(PumpUntil(() => markTwo.MarkSlot == -1, 1000), "tab menu removes the selected mark");
             }
             menuHost.DetachAll();
             var settingsType = Assembly.Load("ExplorerTabs").GetType("ExplorerTabs.App.SettingsDialog", true)!;

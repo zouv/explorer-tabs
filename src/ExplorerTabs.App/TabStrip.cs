@@ -551,7 +551,8 @@ namespace ExplorerTabs.App
         internal void PublishMove(TabMove move) => MoveRequested?.Invoke(move.Session, move.Index);
         internal static string TooltipFor(WindowSession session, string? directory) =>
             session.DisplayTitle + "\nExplorer：" + session.Title + "\n目录：" +
-            (string.IsNullOrWhiteSpace(directory) ? "未缓存" : FolderTarget.Display(directory!));
+            (string.IsNullOrWhiteSpace(directory) ? "未缓存" : FolderTarget.Display(directory!)) +
+            (session.MarkSlot >= 0 ? "\n标记编号：" + session.MarkSlot : "");
         internal void RefreshTip(TabButton button) =>
             tips.SetToolTip(button, button.Session == null ? "后台创建中" : TooltipFor(button.Session, directoryLookup?.Invoke(button.Session)));
         private void Queue(Action action)
@@ -658,6 +659,9 @@ namespace ExplorerTabs.App
             public void BindSession(WindowSession session) { Session = session; PendingRequestId = null; PendingSource = null; Enabled = true; }
             public bool IsActive { get; set; }
             private bool hovered, closeHovered, closePressed;
+            private Font? markFont;
+            private Font MarkFont => markFont ??= new Font(Font.FontFamily,
+                Math.Max(6F, 7F * DeviceDpi / 96F), FontStyle.Bold, GraphicsUnit.Point);
             public TabButton(TabStrip strip, WindowSession? session)
             { this.strip = strip; Session = session; SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true); }
             private bool ShowCloseButton => Session != null && Session.CloseRequestedUtc == null && !strip.closeReading.Contains(Session) && (hovered || closePressed);
@@ -688,9 +692,17 @@ namespace ExplorerTabs.App
                 using (var brush = new SolidBrush(fill)) using (var round = HostTheme.Round(new RectangleF(0, 0, Width - 1, Height + 5), 6)) g.FillPath(brush, round);
                 if (IsActive) using (var pen = new Pen(HostTheme.Accent, 2)) g.DrawLine(pen, 10, Height - 2, Width - 10, Height - 2);
                 else using (var pen = new Pen(Color.FromArgb(204, 214, 227))) g.DrawLine(pen, Width - 1, 9, Width - 1, Height - 9);
-                int icon = strip.Pixels(16), left = strip.Pixels(10);
-                using (var pen = new Pen(IsActive ? HostTheme.Accent : Color.FromArgb(115, 131, 153), 1.3F))
-                { int y = (Height - icon) / 2; g.DrawRectangle(pen, left, y + 4, icon, icon - 5); g.DrawLines(pen, new[] { new Point(left, y + 4), new Point(left, y + 1), new Point(left + icon / 2, y + 1), new Point(left + icon / 2 + 2, y + 4) }); }
+                int icon = strip.Pixels(16), left = strip.Pixels(10), iconY = (Height - icon) / 2;
+                Color folderColor = IsActive ? HostTheme.Accent : Color.FromArgb(115, 131, 153);
+                // Darker than the folder outline so the number stays legible at small sizes,
+                // while keeping the same blue-grey / accent family.
+                Color markColor = IsActive ? Color.FromArgb(26, 70, 150) : Color.FromArgb(62, 78, 99);
+                using (var pen = new Pen(folderColor, 1.3F))
+                { g.DrawRectangle(pen, left, iconY + 4, icon, icon - 5); g.DrawLines(pen, new[] { new Point(left, iconY + 4), new Point(left, iconY + 1), new Point(left + icon / 2, iconY + 1), new Point(left + icon / 2 + 2, iconY + 4) }); }
+                if (Session != null && Session.MarkSlot >= 0)
+                    TextRenderer.DrawText(g, Session.MarkSlot.ToString(), MarkFont,
+                        new Rectangle(left, iconY + 4, icon, icon - 5), markColor,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g, Text, Font, new Rectangle(left + icon + strip.Pixels(7), 0, Width - left - icon - strip.Pixels(37), Height), HostTheme.Text,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 if (ShowCloseButton)
@@ -704,6 +716,11 @@ namespace ExplorerTabs.App
                         closeHovered ? Color.FromArgb(166, 49, 49) : Color.FromArgb(115, 131, 153));
                 }
                 if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
+            }
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) markFont?.Dispose();
+                base.Dispose(disposing);
             }
             private Point StripPoint(Point point) => strip.PointToClient(PointToScreen(point));
             protected override void OnMouseDown(MouseEventArgs e)

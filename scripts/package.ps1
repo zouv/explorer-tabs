@@ -191,6 +191,19 @@ New-Zip $relUnpack $relZip ''
 Test-PackageZip $devUnpack $devZip "ExplorerTabs_$($version)_x64-unpack-debug"
 Test-PackageZip $relUnpack $relZip ''
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+# A host can be launched from dist while the build/staging is running. Detect it once
+# more right before the directory swap; never replace a running release in place.
+foreach ($process in @(Get-Process -Name ExplorerTabs -ErrorAction SilentlyContinue)) {
+    $processPath = $null
+    try { $processPath = $process.Path } catch { }
+    if ([string]::IsNullOrEmpty($processPath)) { continue }
+    foreach ($directory in @($finalDevDir, $finalReleaseDir)) {
+        $prefix = [IO.Path]::GetFullPath($directory).TrimEnd('\') + '\'
+        if ($processPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "ExplorerTabs 正在从发布目录运行（PID $($process.Id)：$processPath）。请先退出该实例（包括隐藏到托盘）再重新打包；本次未替换 dist。"
+        }
+    }
+}
 Publish-PackageSet $root $stagingDir $distDir
 # Both published successfully. Remove only this invocation's checked backup/source tree.
 $cleanupPath = Assert-PackagePath $stagingDir $root
