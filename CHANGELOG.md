@@ -3,6 +3,15 @@
 用户可感知变化按版本归档，遵循新增 / 变更 / 修复 / 移除 / 安全类别。
 历史版本准确发布日期未补造；迁移日为 2026-10-25。
 
+## [未发布]
+
+### 新增
+- 新增 `ExplorerTabs_<版本>_x64-setup.exe` 安装包（Inno Setup 6）：per-user 安装到 `%LOCALAPPDATA%\Programs\ExplorerTabs`，无需管理员权限，提供开始菜单 / 可选桌面快捷方式与卸载入口；卸载保留用户数据。
+
+### 变更
+- GitHub Release 同时发布安装包、正式免安装 zip 与 `SHA256SUMS.txt`；Debug 版（PDB / 构建日志 / `build-info.txt`）仍由打包脚本在本地 `dist\dev` 生成用于排障，但不上传。v1.0.0 已上传的 debug zip 已移除，`SHA256SUMS.txt` 重发为仅含正式 zip。
+- `SHA256SUMS.txt` 现在由打包脚本自动生成，只列上传资产（正式 zip + setup）。
+
 ## [1.0.0] — 2026-12-11
 
 ### 新增

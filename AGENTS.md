@@ -79,6 +79,7 @@
 
 - 技术栈：C# / WinForms / .NET Framework 4.8 / x64，无第三方 NuGet。
 - 构建/运行：手动运行 dist/release/unpack/ExplorerTabs.exe（由 package.bat 产出）；开发期可用 dev.bat（构建后启动 `.runtime/build/ExplorerTabs-dev` 快照，检测到运行中宿主时列出进程并询问，输入 Y 才关闭并继续）；打包：package.bat / sh manager.sh package；测试/校验：powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke；lint：构建 TreatWarningsAsErrors=true；bash check-docs.sh。
+- 发布资产：GitHub Release 上传正式 `dist/release/ExplorerTabs_<版本>_x64-unpack.zip`、`dist/release/ExplorerTabs_<版本>_x64-setup.exe`（per-user 安装包）与 `dist/release/SHA256SUMS.txt`；`dist/dev` 的 `*-unpack-debug.zip`（PDB / 构建日志 / `build-info.txt`）仅本地排障，不上传。
 - 代码风格：匹配现有风格（命名、目录约定、注释语言），改动小而聚焦。
 -
 

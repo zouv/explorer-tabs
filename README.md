@@ -119,11 +119,13 @@
 
 | 文件 | 说明 |
 |---|---|
-| `ExplorerTabs_<版本>_x64-unpack.zip` | 推荐，Release 免安装版 |
-| `ExplorerTabs_<版本>_x64-unpack-debug.zip` | Debug 版，含 PDB、构建日志与 `build-info.txt`，用于排障 |
+| `ExplorerTabs_<版本>_x64-setup.exe` | 安装版（per-user，无需管理员权限） |
+| `ExplorerTabs_<版本>_x64-unpack.zip` | 免安装版（解压后双击运行） |
 | `SHA256SUMS.txt` | 上述附件的 SHA-256 校验值 |
 
-解压后双击 `ExplorerTabs.exe` 即可运行。
+安装版安装到 `%LOCALAPPDATA%\Programs\ExplorerTabs`，提供开始菜单 / 可选桌面快捷方式与卸载入口，卸载保留用户数据；免安装版解压后双击 `ExplorerTabs.exe` 即可运行。
+
+> Debug 版（含 PDB、构建日志与 `build-info.txt`）只在本地 `dist\dev\` 产出用于排障，不随 GitHub Release 上传。
 
 > **从旧版本升级**：若旧版本仍在运行，请先在旧版中分离全部窗口并正常退出，再启动新版。新旧版本共用同一单实例标识，不能同时接管窗口。
 
@@ -212,7 +214,7 @@ bash manager.sh check-docs # 文档机械体检
 |---|---|
 | `build` | 构建 Debug / Release 产物 |
 | `test` | 完整安全自动检查（不启动真实 Explorer / 交互宿主 / 全局钩子） |
-| `package` | 打包免安装 zip 到 `dist/` |
+| `package` | 打包免安装 zip、per-user setup 到 `dist/` |
 | `run` | 启动已打包的免安装版（显式交互，仅用户要求时） |
 | `check-docs` | 文档体系机械体检 |
 | `help` | 显示本帮助 |
@@ -242,11 +244,12 @@ package.bat
 
 | 路径 | 内容 |
 |---|---|
-| `dist\dev\ExplorerTabs_<版本>_x64-unpack-debug.zip` | Debug + PDB + 构建日志 + `build-info.txt`，zip 内有同名顶层目录 |
+| `dist\dev\ExplorerTabs_<版本>_x64-unpack-debug.zip` | Debug + PDB + 构建日志 + `build-info.txt`，zip 内有同名顶层目录；仅本地排障，不上传 Release |
 | `dist\release\unpack\` | Release 免安装可运行目录（不含 PDB，含 README 与截图资源） |
 | `dist\release\ExplorerTabs_<版本>_x64-unpack.zip` | 从 `unpack` 内部打包，解压后 exe 直接在 zip 根下 |
+| `dist\release\ExplorerTabs_<版本>_x64-setup.exe` | Inno Setup per-user 安装包，从 `unpack` 目录生成 |
 
-打包先在唯一暂存目录校验程序集版本与 zip 内容，成功后事务更新 `dist\dev` / `dist\release`，失败回滚；仅清理本次暂存目录，历史包与其他暂存目录保留。不生成 `setup.exe`；若检测到运行中的 ExplorerTabs，会列出进程并询问，只有输入 `Y` 才关闭宿主（先尝试正常关闭，12 秒后仍未退出则强制结束）并继续，其它输入取消；不会擅自终止宿主或操作用户 Explorer。
+打包先在唯一暂存目录校验程序集版本与 zip 内容，成功后事务更新 `dist\dev` / `dist\release`，失败回滚；仅清理本次暂存目录，历史包与其他暂存目录保留。生成 per-user `setup.exe`（Inno Setup 6）与免安装 zip；若检测到运行中的 ExplorerTabs，会列出进程并询问，只有输入 `Y` 才关闭宿主（先尝试正常关闭，12 秒后仍未退出则强制结束）并继续，其它输入取消；不会擅自终止宿主或操作用户 Explorer。
 
 ## 项目结构
 

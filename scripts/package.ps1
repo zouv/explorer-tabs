@@ -27,6 +27,7 @@ $devLogs = Join-Path $devUnpack 'logs'
 $devZip = Join-Path $devDir "ExplorerTabs_${version}_x64-unpack-debug.zip"
 $relUnpack = Join-Path $releaseDir 'unpack'
 $relZip = Join-Path $releaseDir "ExplorerTabs_${version}_x64-unpack.zip"
+$relSetup = Join-Path $releaseDir "ExplorerTabs_${version}_x64-setup.exe"
 
 # A running host may hold files under dist and may have attached Explorer windows.
 # Never close one silently: ask first, and only continue after an explicit Y.
@@ -76,6 +77,7 @@ Write-Host "Package | Version = $version"
 Write-Host "  dev zip : $devZip"
 Write-Host "  unpack  : $relUnpack"
 Write-Host "  zip     : $relZip"
+Write-Host "  setup   : $relSetup"
 
 # Serialize builds/publication. Keep the common lock file (unlinking would race waiters).
 New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
@@ -90,6 +92,18 @@ function Invoke-Build([string]$configuration, [string]$log) {
         Get-Content -LiteralPath $log -Tail 40
         throw "$configuration build failed. Log: $log"
     }
+}
+
+function Find-Iscc {
+    $candidates = @()
+    if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe') }
+    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe') }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe') }
+    $found = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($found) { return $found }
+    $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    throw '找不到 Inno Setup 6 的 ISCC.exe。请先安装：winget install JRSoftware.InnoSetup'
 }
 
 function Copy-AppFiles([string]$source, [string]$destination, [bool]$includeSymbols) {
@@ -138,7 +152,7 @@ function New-Zip([string]$source, [string]$zipPath, [string]$prefix) {
 }
 
 # 1) dev: Debug build with PDB, build log and build metadata for troubleshooting.
-Write-Host "[1/4] Debug build..."
+Write-Host "[1/5] Debug build..."
 Invoke-Build 'Debug' (Join-Path $devLogs 'dev-build.log')
 Copy-AppFiles (Join-Path $appOutput 'Debug\net48') $devUnpack $true
 if ($license) { Copy-Item -LiteralPath $license -Destination (Join-Path $devUnpack 'LICENSE') -Force }
@@ -156,7 +170,7 @@ if ($license) { Copy-Item -LiteralPath $license -Destination (Join-Path $devUnpa
 Write-BuildInfo (Join-Path $devUnpack 'build-info.txt')
 
 # 2) release: Release build without PDB, runnable in place.
-Write-Host "[2/4] Release build..."
+Write-Host "[2/5] Release build..."
 Invoke-Build 'Release' (Join-Path $devLogs 'release-build.log')
 Copy-AppFiles (Join-Path $appOutput 'Release\net48') $relUnpack $false
 if ($license) { Copy-Item -LiteralPath $license -Destination (Join-Path $relUnpack 'LICENSE') -Force }
@@ -180,16 +194,36 @@ foreach ($relative in @('assets\icons\explorer-tabs-a.svg', 'assets\screenshots\
     "(legacy identity is kept on purpose)."
 ) | Set-Content -LiteralPath (Join-Path $relUnpack 'README.txt') -Encoding UTF8
 
-# 3) Zip: dev keeps its folder root; release entries sit directly at zip root.
-Write-Host "[3/4] Creating dev zip..."
+# 3) Installer: per-user setup.exe built from the runnable unpack directory.
+Write-Host "[3/5] Creating installer..."
+$iscc = Find-Iscc
+& $iscc "/DMyVersion=$version" "/DSourceDir=$relUnpack" "/DOutputDir=$releaseDir" (Join-Path $root 'installer\ExplorerTabs.iss') 2>&1 | Out-File -LiteralPath (Join-Path $devLogs 'installer.log') -Encoding utf8
+if ($LASTEXITCODE -ne 0) {
+    Get-Content -LiteralPath (Join-Path $devLogs 'installer.log') -Tail 40
+    throw "Inno Setup failed. Log: $(Join-Path $devLogs 'installer.log')"
+}
+if (-not (Test-Path -LiteralPath $relSetup)) { throw "Missing installer output: $relSetup" }
+$setupVersion = (Get-Item -LiteralPath $relSetup).VersionInfo.FileVersion
+if ([string]::IsNullOrEmpty($setupVersion) -or -not $setupVersion.StartsWith($version)) {
+    throw "Installer version mismatch: $relSetup ($setupVersion != $version)"
+}
+
+# 4) Zip: dev keeps its folder root; release entries sit directly at zip root.
+Write-Host "[4/5] Creating dev zip..."
 New-Zip $devUnpack $devZip "ExplorerTabs_${version}_x64-unpack-debug"
 
-# 4) Release zip and cleanup. Staging is removed only after both zips succeed;
+# 5) Release zip and checksums. Staging is removed only after both zips succeed;
 #    dist\release\unpack is the official runnable output and stays.
-Write-Host "[4/4] Creating release zip..."
+Write-Host "[5/5] Creating release zip and checksums..."
 New-Zip $relUnpack $relZip ''
 Test-PackageZip $devUnpack $devZip "ExplorerTabs_$($version)_x64-unpack-debug"
 Test-PackageZip $relUnpack $relZip ''
+$releaseHash = (Get-FileHash -LiteralPath $relZip -Algorithm SHA256).Hash.ToLowerInvariant()
+$setupHash = (Get-FileHash -LiteralPath $relSetup -Algorithm SHA256).Hash.ToLowerInvariant()
+@(
+    "$releaseHash  $(Split-Path -Leaf $relZip)"
+    "$setupHash  $(Split-Path -Leaf $relSetup)"
+) | Set-Content -LiteralPath (Join-Path $releaseDir 'SHA256SUMS.txt') -Encoding ASCII
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 # A host can be launched from dist while the build/staging is running. Detect it once
 # more right before the directory swap; never replace a running release in place.
@@ -212,6 +246,7 @@ $devDir = $finalDevDir; $releaseDir = $finalReleaseDir
 $devZip = Join-Path $devDir "ExplorerTabs_$($version)_x64-unpack-debug.zip"
 $relUnpack = Join-Path $releaseDir 'unpack'
 $relZip = Join-Path $releaseDir "ExplorerTabs_$($version)_x64-unpack.zip"
+$relSetup = Join-Path $releaseDir "ExplorerTabs_$($version)_x64-setup.exe"
 
 Write-Host ""
 Write-Host "Output files:"
@@ -223,5 +258,6 @@ Write-Host "[SUCCESS] Package complete (version $version)."
 Write-Host "  dev    : $devZip"
 Write-Host "  unpack : $relUnpack"
 Write-Host "  zip    : $relZip"
+Write-Host "  setup  : $relSetup"
 
 } finally { $packageLock.Dispose() }

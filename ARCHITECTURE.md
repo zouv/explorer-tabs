@@ -21,7 +21,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | 窗口尺寸 / 最大化记忆 | MainForm.WindowPreferences.cs、WindowPlacementTracker.cs、AppSettings.cs、WindowPreferencesTests.cs | Shell ABI、工作区库 |
 | 分离 / 事故恢复 / 重启会话引导 | HostController.cs、NativeWindowApi.cs、RestorePresentation.cs、RecoveryJournal.cs、Program.cs、MainForm.WorkspaceUi.cs、MainForm.cs（ClearRestoredSessionOnExit）、Program.JournalTests / WorkspaceUiTests | 收藏管理、快捷键设置 UI |
 | 产品 / 工程改名 / 旧版兼容 | ProductIdentity.cs、Program.cs、BrandingTests.cs、工程文件、scripts/build.ps1 | Shell ABI、原生恢复执行 |
-| 发布 / 自动验证 / 打包 | scripts/build.ps1、scripts/package.ps1、build.bat / test.bat / verify.bat / clean.bat / run.bat / dev.bat / ci.bat、package.bat、manager.sh、Directory.Build.props、tests/ExplorerTabs.Tests | 用户历史反馈、界面实现细节 |
+| 发布 / 自动验证 / 打包 | scripts/build.ps1、scripts/package.ps1、installer/ExplorerTabs.iss、build.bat / test.bat / verify.bat / clean.bat / run.bat / dev.bat / ci.bat、package.bat、manager.sh、Directory.Build.props、tests/ExplorerTabs.Tests | 用户历史反馈、界面实现细节 |
 
 ## 1. 文件职责
 | 文件 | 职责 |
@@ -65,6 +65,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | tests/ExplorerTabs.Tests/Program.cs、FeatureTests.cs、CreationUiTests.cs、ShellInteropTests.cs | 基线断言、fake Shell、自建透明窗口、隐藏 UI 与原生 ABI stub |
 | scripts/build.ps1、scripts/package.ps1、build.bat / test.bat / verify.bat / clean.bat / run.bat / dev.bat / ci.bat、package.bat、manager.sh、Directory.Build.props | net48 / x64 / 版本单一来源、受保护开发快照、可选安全 smoke；.bat 仅做参数透传与前置检查；dev.bat 构建后启动开发快照，运行中宿主需用户确认后才关闭；package 产出 dev zip + release unpack/zip，运行中宿主需用户确认后才关闭 |
 | scripts/PackageTransaction.ps1、scripts/test-package.ps1 | 包路径约束、双目录发布 / 回滚、zip 全项校验；fake 进程 / 构建与独立 fixture 的打包故障注入，不写真实 dist |
+| installer/ExplorerTabs.iss | Inno Setup 6 per-user 安装脚本：从 `dist/release/unpack` 收集文件，安装到 `%LOCALAPPDATA%\Programs\ExplorerTabs`，创建开始菜单 / 可选桌面快捷方式与卸载入口；卸载保留用户数据 |
 | src/ExplorerTabs.Core/WorkspaceCapturePolicy.cs、tests/ExplorerTabs.Tests/ResponsivenessTests.cs | 会话捕获单项 / 总量 / 退出预算；隐藏可见性、占位绑定、控件复用、快速关闭及菜单回归 |
 | dist/、artifacts/ | Git 忽略的发布与验证产物：`dist/dev` 版本化 debug zip、`dist/release/unpack` + release zip；历史 `dist/vX-release` 原样保留；artifacts/ 存离屏图像与验证日志 |
 | docs/ | 使用 / 历史反馈；不改用户已填清单 |
