@@ -1,7 +1,7 @@
 # 会话接力 · ExplorerTabs
 
 状态日期：2026-12-12；无进行中任务。1.0.0 已发布：新增隐藏到系统托盘、二次启动前台激活、Ctrl+数字标记定位，设置内容页重排、应用图标菜单顺序调整与打包目录占用检测。当前正式版本 1.0.0；不自动启动真实交互宿主或操作用户 Explorer。
-2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译并完成 explorer-tabs 静默安装 / 卸载验证，完整打包与上传待关闭运行中宿主后执行。1.0.0 历史发布验证 1224 项断言通过。
+2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译、提交推送并上传到各自最新 Release；explorer-tabs 已完成静默安装 / 卸载验证，其余 4 个待关闭运行中实例后跑一次完整 package 端到端验证。1.0.0 历史发布验证 1224 项断言通过。
 
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（1.0.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v1.0.0（标签 `v1.0.0` 指向 ce657f8，上一正式版 v0.15.0 历史保留）。
