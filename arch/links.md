@@ -55,7 +55,7 @@
 - 默认测试的 mutex 探针仅启动测试 runner，自建 Guid 用户身份、CreateNoWindow，不读取实际用户的状态或窗口。历史 dist / 验证记录与用户清单原样保留，发布只复制新构建的明确文件名单。
 
 ### 3.7 打包与出包目录
-- 当前正式版本 1.0.0（2026-12-11），`v1.0.0` 标签固定指向代码提交 `ce657f8`；正式 Release zip + SHA256SUMS 已发布并经远端 digest / 下载核验，详见 CHANGELOG 1.0.0。构建阶段 1224 项安全检查通过；打包脚本完成版本 / zip 全项校验。发布结果文档另提交，不移动标签或因文档收尾重打已发布包。
+- 当前正式版本 1.1.0（2026-12-15），`v1.1.0` 标签固定指向代码提交 `dc0ab5a`；Release 上传 `ExplorerTabs_1.1.0_x64-unpack.zip`、`ExplorerTabs_1.1.0_x64-setup.exe` 与 `SHA256SUMS.txt`，远端 digest 与本地 SHA-256 匹配，详见 CHANGELOG 1.1.0。构建阶段 1229 项安全检查通过；打包脚本完成版本 / zip / 安装包全项校验。发布结果文档另提交，不移动标签或因文档收尾重打已发布包。
 - 发布资产约定（1.0.0 后调整）：GitHub Release 上传 `dist/release/ExplorerTabs_<版本>_x64-unpack.zip`、`dist/release/ExplorerTabs_<版本>_x64-setup.exe` 与 `dist/release/SHA256SUMS.txt`；`dist/dev` 的 `*-unpack-debug.zip` 保留在本地用于排障，不上传。
 - `package.bat` → `scripts/package.ps1`；版本只从 `Directory.Build.props` 的 `<Version>` 读取，不在脚本里写死。
 - 根目录 `build.bat` / `test.bat` / `verify.bat` / `clean.bat` / `run.bat` / `dev.bat` / `ci.bat` 只做参数透传与前置检查，构建 / 测试逻辑仍集中在 `scripts/build.ps1`；`verify.bat` 用 `-TreatWarningsAsErrors` 传入警告即错误并追加 `check-docs.sh`，`clean.bat` 不 taskkill，`run.bat` 仅由用户显式启动；`dev.bat` 先构建、再运行 `.runtime/build/ExplorerTabs-dev/ExplorerTabs.exe`，并把 `-CloseRunningHost` 传给 build.ps1：检测到已有 ExplorerTabs 时列出 PID / 路径并直接强制关闭，然后继续构建 / 启动；`package.bat` 仍先询问，输入 Y 才先正常关闭、12 秒超时后强制结束。
