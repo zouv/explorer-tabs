@@ -207,7 +207,7 @@ namespace ExplorerTabs.App
                 }
                 operationToken.ThrowIfCancellationRequested(); if (closing || IsDisposed || exitPreparing) return null;
                 AttachCreated(result, SelectedMode); var session = controller.Active!;
-                if (entry.Alias != null) controller.RenameTab(session, entry.Alias);
+                if (entry.Alias != null) controller.ApplyWorkspaceAlias(session, entry.Alias);
                 return session;
             }
             finally { result?.Dispose(); }
@@ -220,9 +220,19 @@ namespace ExplorerTabs.App
             log.Write("Workspace restore waiting for the previous Shell call to exit; no concurrent creation.");
             while (explorerTabs.IsBusy) { ShowRestoreBusy(saved, index); await Task.Delay(100, token); }
         }
+        private void MarkWorkspaceChanged()
+        {
+            workspaceTouched = true;
+            // Save on the next monitor tick (<= 1.5 s) instead of waiting for a fixed
+            // 20-second boundary, so a crash soon after a change still leaves a restore snapshot.
+            nextAutosave = DateTime.UtcNow;
+        }
         private void MaybeAutosave()
         {
-            if (!settings.RememberSession || !workspaceTouched || libraryStore == null || exitPreparing || creation != null || workspaceOperation != null || DirectoryReader?.IsReading == true || DateTime.UtcNow < nextAutosave) return;
+            if (!settings.RememberSession || !workspaceTouched || libraryStore == null || exitPreparing || creation != null || workspaceOperation != null ||
+                DirectoryReader?.IsReading == true || closeReading.Count > 0 ||
+                controller.Sessions.Any(s => s.State != SessionState.Attached || s.CloseRequestedUtc != null) ||
+                DateTime.UtcNow < nextAutosave) return;
             nextAutosave = DateTime.UtcNow.AddSeconds(20); _ = SaveSessionAsync(true);
         }
         private async void OnClosingWithSession(object? sender, FormClosingEventArgs e)

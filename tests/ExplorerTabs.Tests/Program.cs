@@ -244,6 +244,18 @@ namespace ExplorerTabs.Tests
             Check(Throws(() => host.RenameTab(foreign, "wrong")) is InvalidOperationException &&
                 Throws(() => host.ResetTabTitle(foreign)) is InvalidOperationException,
                 "rename and reset refuse foreign-host tabs");
+            var aliasHost = new HostController(new FakeWindows(), new FakeStore());
+            var aliasTab = Add(aliasHost, 7);
+            aliasHost.ApplyWorkspaceAlias(aliasTab, "标签组别名");
+            Check(aliasTab.DisplayTitle == "标签组别名" && !aliasHost.UpdateNativeTitle(aliasTab, "Test 7"),
+                "workspace alias is displayed until the native directory title changes");
+            Check(aliasHost.UpdateNativeTitle(aliasTab, "导航后的目录") && aliasTab.CustomTitle == null && aliasTab.DisplayTitle == "导航后的目录",
+                "workspace-supplied tab alias follows the new directory title after navigation");
+            aliasHost.ApplyWorkspaceAlias(aliasTab, "再次打开别名");
+            aliasHost.RenameTab(aliasTab, "手动固定别名");
+            aliasHost.UpdateNativeTitle(aliasTab, "另一个目录");
+            Check(aliasTab.CustomTitle == "手动固定别名" && aliasTab.DisplayTitle == "手动固定别名",
+                "manual rename after opening from a workspace still pins the custom alias across navigation");
             Check(host.Active == second && api.Events.Count == 0 && store.Writes == writes, "metadata operations preserve active tab with no native or journal mutations");
             Check(TabManagementPolicy.Select(host.Sessions, first, TabDetachScope.Current).SequenceEqual(new[] { first }), "current detach scope selects anchor only");
             Check(TabManagementPolicy.Select(host.Sessions, first, TabDetachScope.Others).SequenceEqual(new[] { second, third, fourth }), "other-tabs scope excludes right-clicked anchor, not active tab");

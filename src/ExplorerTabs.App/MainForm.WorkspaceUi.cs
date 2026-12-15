@@ -27,7 +27,7 @@ namespace ExplorerTabs.App
         // Automatic session saving shares workspaceOperation but must not expose the cancel glyph.
         private bool workspaceOperationSilent;
         private bool workspaceTouched, exitPreparing, exitCaptureDone;
-        private DateTime nextAutosave = DateTime.UtcNow.AddSeconds(20);
+        private DateTime nextAutosave = DateTime.MinValue;
         private readonly FlowLayoutPanel sessionOffer = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 4, 8, 4), BackColor = Color.FromArgb(230, 239, 252), Visible = false };
         private readonly Label sessionOfferText = new Label { AutoSize = true, Margin = new Padding(4, 5, 4, 5) };
         private readonly ActionButton sessionOfferRestore = new ActionButton("重新打开上次会话", true) { Width = 176, Height = 30 };

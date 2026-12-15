@@ -74,6 +74,8 @@ namespace ExplorerTabs.Core
         public DateTime? CloseRequestedUtc { get; internal set; }
         // Host-only label. Never changes the native window caption, directory or recovery identity.
         public string? CustomTitle { get; internal set; }
+        // True when CustomTitle came from a saved workspace/group alias: navigation clears it.
+        internal bool WorkspaceAlias { get; set; }
         /// <summary>Host-only number mark (0-9); -1 = unmarked. Never persisted or part of window identity.</summary>
         public int MarkSlot { get; internal set; } = -1;
         public string DisplayTitle => CustomTitle ?? Title;

@@ -11,10 +11,11 @@ function Check-Package([bool]$condition, [string]$message) {
 }
 function New-Fixture([string]$name) {
     $case = Join-Path $fixture $name
-    foreach ($dir in @('scripts', 'dist\dev', 'dist\release', 'dist\v-old-release', 'src\ExplorerTabs.App\bin\Debug\net48', 'src\ExplorerTabs.App\bin\Release\net48', 'assets\icons', 'assets\screenshots')) {
+    foreach ($dir in @('scripts', 'installer', 'dist\dev', 'dist\release', 'dist\v-old-release', 'src\ExplorerTabs.App\bin\Debug\net48', 'src\ExplorerTabs.App\bin\Release\net48', 'assets\icons', 'assets\screenshots')) {
         New-Item -ItemType Directory -Path (Join-Path $case $dir) -Force | Out-Null
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'package.ps1'), (Join-Path $PSScriptRoot 'PackageTransaction.ps1') -Destination (Join-Path $case 'scripts')
+    Copy-Item -LiteralPath (Join-Path $root 'installer\ExplorerTabs.iss') -Destination (Join-Path $case 'installer')
     foreach ($config in @('Debug', 'Release')) {
         foreach ($file in @('ExplorerTabs.exe', 'ExplorerTabs.exe.config', 'ExplorerTabs.Core.dll', 'ExplorerTabs.pdb', 'ExplorerTabs.Core.pdb')) {
             Copy-Item -LiteralPath (Join-Path $root "src\ExplorerTabs.App\bin\Release\net48\$file") -Destination (Join-Path $case "src\ExplorerTabs.App\bin\$config\net48\$file")
@@ -23,6 +24,7 @@ function New-Fixture([string]$name) {
     foreach ($file in @('README.md', 'assets\icons\explorer-tabs-a.svg', 'assets\screenshots\main-window.png', 'assets\screenshots\multi-row.png')) {
         [IO.File]::WriteAllText((Join-Path $case $file), 'fixture-only')
     }
+    Copy-Item -LiteralPath (Join-Path $root 'assets\icons\explorer-tabs-a.ico') -Destination (Join-Path $case 'assets\icons')
     foreach ($dir in @('dev', 'release', 'v-old-release')) { [IO.File]::WriteAllText((Join-Path $case "dist\$dir\old.txt"), "old-$dir") }
     return $case
 }

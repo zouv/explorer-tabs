@@ -11,7 +11,7 @@
 - 窗口关闭与分离不同：close 不 Restore、不先删除标签；请求拒绝仍受管。PruneLost 日志失败时可重试但不得恢复已消失目标。未知身份查询错误不当作消失。
 - recovery.json 保存活窗口原结构；workspace.json 仅普通目录 / 顺序 / 别名 / active index。后者不含 HWND、选中项、滚动或浏览历史，不能替代事故恢复。
 - 启动 `TryClearAllMissing` 对死 owner 的全部记录仅查询完整身份：全不匹配才原子写空副本，永不 Restore / Recover；有匹配 / UNKNOWN 则仍人工确认，写失败不继续启动。线程 / 类名查询返回 0 但 HWND 仍在也属于 UNKNOWN。静默清理成功才传 `ConfigureStartupRecovery`，横条分别显示原窗口数量与保存目录数量，用户点击深复制快照后才重开；无快照不猜目录、关闭记住会话仅引导菜单、暂不打开本次不再弹。
-- 会话捕获是有界串行的 best-effort 时间点集合，不冻结 Explorer 自身导航。任何读取失败 / 标签结构变化都不覆盖旧库，不把部分成功伪装成完整会话。
+- 会话捕获是有界串行的 best-effort 时间点集合，不冻结 Explorer 自身导航。任何读取失败 / 标签结构变化都不覆盖旧库，不把部分成功伪装成完整会话。自动保存由 `MarkWorkspaceChanged` 即时标记，下一次 1.5 秒监视 tick（含应用内模态弹窗打开期间）触发首次保存，之后空闲期每 20 秒周期性刷新目录 / 活动索引；关闭中、非 Attached、目录读取进行中跳过本轮，关闭完成后重新标记。
 - 目录读取与创建各自单飞。取消任务可立即完成，但卡住 COM 的 gate 保留到工作线程实际退出；不 abort、不无限增线程。结果与 gate 释放间允许短有界等待。
 - ContextMenuStrip.Closed 尚在 WinForms SetVisibleCore / ModalMenuFilter 中，禁止同步 Dispose。临时菜单 / 模态范围延后释放，取消 Opening 不依赖 Closed；菜单点击也不得同步重建标签或分离，统一 QueueUi / QueueMenuAction 后执行。
 - 异步菜单先结束 native mouse message 再排队。Close / 收藏捕获点击时精确 session；关闭读目录期间 per-session 去重，退出 / dispose 后不发迟到关闭。模态交互时停钩子，分组窗不覆盖菜单。

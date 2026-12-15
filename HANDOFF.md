@@ -1,12 +1,12 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-12；无进行中任务。1.0.0 已发布：新增隐藏到系统托盘、二次启动前台激活、Ctrl+数字标记定位，设置内容页重排、应用图标菜单顺序调整与打包目录占用检测。当前正式版本 1.0.0；不自动启动真实交互宿主或操作用户 Explorer。
+状态日期：2026-12-15；无进行中任务。修复从收藏 / 标签组打开的窗口在目录变化后页签名称不跟随更新的问题（会话库别名在导航后释放，手动重命名仍固定）；修复崩溃后恢复提示缺失：工作区变化立即标记并在下一监视 tick 自动保存会话，弹窗期间仍可自动保存，关闭 / 读取中跳过；测试打包 fixture 补齐安装脚本与图标以恢复 25 项隔离打包检查。当前正式版本 1.0.0；不自动启动真实交互宿主或操作用户 Explorer。
 2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译、提交推送并上传到各自最新 Release；explorer-tabs 已完成静默安装 / 卸载验证，其余 4 个待关闭运行中实例后跑一次完整 package 端到端验证。1.0.0 历史发布验证 1224 项断言通过。
 
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（1.0.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v1.0.0（标签 `v1.0.0` 指向 ce657f8，上一正式版 v0.15.0 历史保留）。
 
-最后验证：2026-12-11 完整 `build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1224 项安全断言（核心 560、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 476、隔离打包 25），构建零警告 / 零错误；设置三页已离屏渲染检查分层与对齐，隐藏到托盘的关闭 / SC_CLOSE / 二次启动事件 + 注册消息唤出 / 显式退出分流、Ctrl+数字标记菜单 / 选择 / 深色文件夹数字 / 未标记数字不跳转由隐藏 UI 测试覆盖；真实托盘图标、Alt+F4、二次启动前台激活与 Ctrl+数字键盘观感待用户查看。1.0.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 匹配（release 64dd4473…，debug c89cf0f1…）。
+最后验证：2026-12-15 完整 `build.ps1 -TreatWarningsAsErrors -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1229 项安全断言（核心 563、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 478、隔离打包 25），构建零警告 / 零错误。首轮原生 smoke 的“最小化 detach 不改变前台”断言受桌面活动窗口影响失败一次，复跑全绿；真实托盘图标、Alt+F4、二次启动前台激活、Ctrl+数字键盘观感与目录导航标签更新待用户查看。1.0.0 双 zip + SHA256SUMS 已发布，远端 digest 与下载后 SHA-256 匹配（release 64dd4473…，debug c89cf0f1…）。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
 - 2026-12-11 Ctrl+数字标记：① 右键标签“标记快捷键”的 1–9 / 0 二级菜单：当前数字、其他标签已用数字（“其他标签”）与“移除标记”是否清楚；② 页签文件夹图标中心的同色数字是否清晰、不挤压标题；③ Ctrl+1–9 / Ctrl+0 是否跳到对应标记，未标记数字是否不跳转；④ 关闭被标记标签后文件夹数字与 Ctrl 定位是否自动消失。

@@ -202,12 +202,34 @@ namespace ExplorerTabs.Core
         {
             RequireSession(session);
             session.CustomTitle = TabManagementPolicy.NormalizeTitle(title);
+            session.WorkspaceAlias = false;
         }
 
         public void ResetTabTitle(WindowSession session)
         {
             RequireSession(session);
             session.CustomTitle = null;
+            session.WorkspaceAlias = false;
+        }
+
+        /// <summary>Applies an alias saved with a session/group. Unlike RenameTab, it stops
+        /// overriding the caption once the Explorer navigates to another directory.</summary>
+        public void ApplyWorkspaceAlias(WindowSession session, string title)
+        {
+            RequireSession(session);
+            session.CustomTitle = TabManagementPolicy.NormalizeTitle(title);
+            session.WorkspaceAlias = true;
+        }
+
+        /// <summary>Records a changed native caption and releases a workspace alias so the
+        /// tab label follows the new directory; explicitly renamed tabs keep their alias.</summary>
+        public bool UpdateNativeTitle(WindowSession session, string title)
+        {
+            RequireSession(session);
+            if (string.IsNullOrEmpty(title) || title == session.Title) return false;
+            session.Title = title;
+            if (session.WorkspaceAlias) { session.CustomTitle = null; session.WorkspaceAlias = false; }
+            return true;
         }
 
         /// <summary>Assigns a 0-9 mark; each digit can only point at one live tab. -1 removes it.</summary>

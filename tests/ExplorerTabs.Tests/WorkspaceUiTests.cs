@@ -60,6 +60,16 @@ namespace ExplorerTabs.Tests
                     Check(host.Sessions.Count == 2 && host.Active!.Identity.Handle == 3 && host.Active.CustomTitle == "资料 & 开发" && service.CreatedPaths.Last() == @"D:\NewPath" && UiField<Stack<WorkspaceTab>>(form, "closedTabs").Count == 0, "reopen uses captured directory/alias and consumes only successful entry");
                     Check(service.Exclusions.Last().Contains(2), "workspace creation excludes already-managed HWND identities");
                 }
+                var autoApi = new FakeWindows(); autoApi.Alive.Add(5);
+                var autoHost = new HostController(autoApi, new FakeStore(), new TestCloser()); var autoService = new WorkspaceService(); var autoStore = new WorkspaceStore();
+                using (var form = WorkspaceForm(autoHost, autoService, directory, autoStore))
+                {
+                    UiCall(form, "AttachSelectedWindows", (IEnumerable<WindowIdentity>)new[] { Identity(5) });
+                    Check(autoStore.Saves == 0, "workspace change leaves saving to the monitor instead of writing inline");
+                    UiCall(form, "PollWindows");
+                    Check(PumpUntil(() => autoStore.Saves == 1 && autoStore.Value.LastSession!.Tabs.Single().Directory == @"C:\Folder5", 1200),
+                        "workspace change is auto-saved on the first monitor tick without the old initial 20-second wait");
+                }
                 var silentHost = new HostController(new FakeWindows(), new FakeStore()); Add(silentHost, 1);
                 var silentService = new WorkspaceService { HoldRead = true };
                 using (var form = WorkspaceForm(silentHost, silentService, directory, new WorkspaceStore()))

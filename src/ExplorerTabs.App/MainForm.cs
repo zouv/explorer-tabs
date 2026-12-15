@@ -268,7 +268,7 @@ namespace ExplorerTabs.App
             log.Write($"Create activation finished; elapsedMs={elapsed.ElapsedMilliseconds}; visible={CanPresentExplorer}");
             result.MarkAttached();
             directoryCache[session] = result.Directory;
-            workspaceTouched = true;
+            MarkWorkspaceChanged();
             presentation.Track(session.Identity, "explicit-create");
             // Attach appends; persist the requested position in the model, not only in the strip.
             // Resolve the insertion anchor by reference now so moves during creation follow its latest order.
@@ -399,7 +399,7 @@ namespace ExplorerTabs.App
                 {
                     var session = controller.Attach(identity, content.Handle, SelectedMode, CurrentBounds());
                     controller.Activate(session, CurrentBounds(), visible: CanPresentExplorer);
-                    workspaceTouched = true;
+                    MarkWorkspaceChanged();
                     log.Write("Attached " + identity + "; mode=" + SelectedMode);
                     presentation.Track(identity, "attach");
                 }
@@ -437,7 +437,7 @@ namespace ExplorerTabs.App
             {
                 var preferred = TabManagementPolicy.Successor(controller.Sessions, controller.Active, new[] { session });
                 controller.Detach(session);
-                workspaceTouched = true;
+                MarkWorkspaceChanged();
                 log.Write("Detached " + session.Identity);
                 presentation.Track(session.Identity, "detach");
                 EnsureActive(true, preferred);
@@ -449,7 +449,7 @@ namespace ExplorerTabs.App
         {
             if (!forExit && !CanDetachTabs) return;
             var identities = controller.Sessions.Select(s => s.Identity).ToArray();
-            workspaceTouched |= identities.Length > 0;
+            if (identities.Length > 0) MarkWorkspaceChanged();
             var errors = controller.DetachAll();
             foreach (var identity in identities) presentation.Track(identity, "detach-all");
             RefreshTabs();
@@ -475,7 +475,14 @@ namespace ExplorerTabs.App
 
         private void PollWindows()
         {
-            if (closing || modalDepth > 0 || refreshing || tabs.IsInteracting) return;
+            if (closing) return;
+            if (modalDepth > 0)
+            {
+                // Keep crash snapshots fresh even while an in-app modal dialog is open.
+                try { MaybeAutosave(); } catch (Exception error) { log.Write("Monitor failed", error); }
+                return;
+            }
+            if (disposingUi || refreshing || tabs.IsInteracting) return;
             SetCreationControls(creation != null);
             try
             {
@@ -496,8 +503,11 @@ namespace ExplorerTabs.App
                 foreach (var session in controller.Sessions)
                 {
                     string title = NativeWindowApi.ReadTitle(session.Identity.Hwnd);
-                    if (!string.IsNullOrEmpty(title) && title != session.Title)
-                    { session.Title = title; changed = true; }
+                    if (controller.UpdateNativeTitle(session, title))
+                    {
+                        changed = true;
+                        if (session.State == SessionState.Attached && session.CloseRequestedUtc == null) MarkWorkspaceChanged();
+                    }
                 }
                 EnsureActive(preferred: preferred);
                 SyncShortcutScope();
@@ -548,7 +558,7 @@ namespace ExplorerTabs.App
             RunSafely("标签排序失败", () =>
             {
                 controller.MoveTab(session, index);
-                workspaceTouched = true;
+                MarkWorkspaceChanged();
                 log.Write($"Tab reordered HWND=0x{session.Identity.Handle:X}; index={index}; native-mutations=none");
                 RefreshTabs();
             });
@@ -592,7 +602,7 @@ namespace ExplorerTabs.App
             rename.ToolTipText = "只修改标签名称，不修改目录或文件名称。";
             ShowShortcut(rename, ShortcutChord(HostCommand.RenameTab));
             var reset = menu.Items.Add("恢复默认名称", null, (_, __) =>
-                QueueMenuAction(() => RunSafely("恢复标签名称失败", () => { if (!CanUseTab(session)) return; controller.ResetTabTitle(session); workspaceTouched = true; RefreshTabs(); })));
+                QueueMenuAction(() => RunSafely("恢复标签名称失败", () => { if (!CanUseTab(session)) return; controller.ResetTabTitle(session); MarkWorkspaceChanged(); RefreshTabs(); })));
             reset.Enabled = CanUseTab(session) && session.CustomTitle != null;
             reset.ToolTipText = "清除自定义标签名称，重新显示 Explorer 窗口标题。";
             HostCommand MarkCommand(int digit) => digit == 0 ? HostCommand.LastTab : (HostCommand)((int)HostCommand.Tab1 + digit - 1);
@@ -658,7 +668,7 @@ namespace ExplorerTabs.App
                 RunSafely("标签重命名失败", () =>
                 {
                     controller.RenameTab(session, dialog.TabTitle);
-                    workspaceTouched = true;
+                    MarkWorkspaceChanged();
                     log.Write($"Tab renamed HWND=0x{session.Identity.Handle:X}; native-mutations=none");
                     RefreshTabs();
                 });

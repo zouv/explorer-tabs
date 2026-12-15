@@ -36,7 +36,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | src/ExplorerTabs.App/MainForm.WorkspaceUi.cs | 工具栏 / 加入 / 分离 / 收藏 / 会话菜单、共享能力判断 / 退出项 / 动态标题；“加入全部窗口”批量加入、快照直接打开、管理入口；菜单所有权 / 延后释放模态 scope、失效原窗口 / 显式重开会话自适应横条与 QueueUi；恢复进度 / 等待重试 / 停止 / 结果在内容区等待页 |
 | src/ExplorerTabs.App/LibraryManagerDialog.cs、DirectoryInputDialog.cs | “管理收藏与标签组”：收藏目录 / 标签组两页，两类列表与组内目录支持拖拽排序（库顺序即菜单顺序）；标签组右侧行尾 × 删除组内标签（保持 1–100 与 ActiveIndex 合法，删除列必须存在子项才触发 DrawSubItem）；“收藏目录…”与“添加 / 编辑目录”先弹 DirectoryInputDialog（手输绝对路径、系统选择器或从当前标签目录选择）；修改留在私有副本，保存或打开时由宿主统一校验持久化，取消丢弃 |
 | src/ExplorerTabs.App/MenuDismissMonitor.cs | 托管菜单打开期间安装 WH_MOUSE_LL 只读取点击坐标；点击菜单 / 子菜单外（含嵌入 Explorer）关闭菜单，不吞事件；非可见 probe 菜单不安装，失败降级为标准关闭 |
-| src/ExplorerTabs.App/MainForm.WorkspacePersistence.cs | 按标签数预算的有界串行目录捕获、完整会话保存、串行显式恢复（Shell 未就绪时可见等待与退避重试、可停止）、自动保存静默、退出独立 30 秒上限 |
+| src/ExplorerTabs.App/MainForm.WorkspacePersistence.cs | 按标签数预算的有界串行目录捕获、完整会话保存、串行显式恢复（Shell 未就绪时可见等待与退避重试、可停止）、自动保存静默（结构 / 标题变化经 MarkWorkspaceChanged 在下一监视 tick 触发，空闲期每 20 秒周期刷新；弹窗打开时仍允许自动保存；关闭中 / 非 Attached / 读取中跳过）、退出独立 30 秒上限 |
 | src/ExplorerTabs.App/MainForm.Commands.cs | 精确关闭、150ms 目录等待、75ms 指定目标确认、读取前立即左邻聚焦 / 消失后清理重开栈、标签搜索、命令面板与路由 |
 | src/ExplorerTabs.App/QuickPickerDialog.cs | 双行搜索列表，AND 分词、键盘导航、无匹配与 Esc |
 | src/ExplorerTabs.App/TabStrip.cs | 标签按钮 / 菜单按会话复用、即时新建占位 / 活动占位 / 关闭中状态；本地点击 / 拖动 / 悬停关闭按钮；文件夹图标中心叠加同色系深色数字标记；自行测量与定位单行 / 多行标签，4 逻辑 px 自绘圆角滚动条（单行仅横向、多行超过行上限仅纵向），不使用原生 AutoScroll；缓存目录 Tooltip；尾部新建按钮紧贴最后一个标签（空间不足时优先微缩最后标签、否则随其一起换行），不参与标签测宽 / 排序；不接管文件拖放 |
@@ -44,7 +44,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | src/ExplorerTabs.App/GlobalHotkeys.cs、MainForm.GlobalHotkey.cs | RegisterHotKey / UnregisterHotKey / 占用探测；前台感知的呼出 / 最小化 / 可选托盘隐藏、关闭窗口隐藏到托盘、偏好开启时常驻托盘图标、二次启动事件 / 注册消息 / 直接前台唤出、托盘菜单 Opening 刷新并复用退出项、WM_HOTKEY 处理 |
 | src/ExplorerTabs.App/TabKeyboardHook.cs | 专用消息线程；前台 / 菜单判定，复制不可变 scope，回调只排队；数字标记命令由 HostShortcutPolicy 路由，未标记数字被消费但不跳转；托管 Explorer 焦点编辑框的 Ctrl+A 补发 EM_SETSEL |
 | src/ExplorerTabs.Core/EmbeddedInputPolicy.cs | 仅识别“物理 Ctrl+A + 活动嵌入 Explorer + 编辑框类名”的补发条件；不消费原始按键 |
-| src/ExplorerTabs.Core/HostController.cs、Models.cs | 身份与恢复日志先行的标签生命周期；Activate 可见性与回滚；PruneTargets 精确确认指定目标；关闭请求保留日志直到消失；SetMark 维护 0–9 一对一 Alt 标记 |
+| src/ExplorerTabs.Core/HostController.cs、Models.cs | 身份与恢复日志先行的标签生命周期；Activate 可见性与回滚；PruneTargets 精确确认指定目标；关闭请求保留日志直到消失；SetMark 维护 0–9 一对一 Alt 标记；ApplyWorkspaceAlias 应用会话库别名，UpdateNativeTitle 在目录标题变化时解除该别名并跟随新目录，RenameTab 手动固定别名照旧保留 |
 | src/ExplorerTabs.Core/ExplorerCreation.cs | 独立创建与只读目录 STA 单飞；CreatedExplorer 呈现恢复 lease / 取消交接 |
 | src/ExplorerTabs.App/ShellExplorerBackend.cs | COM STA 后端、精确 Shell view / PIDL 匹配、原生 dual ABI；仅核验本次新建 HWND 后 Visible=false |
 | src/ExplorerTabs.Core/WorkspaceLibrary.cs | 会话 / 收藏 / 标签组模型、深复制、验证、原子库存储、搜索和行数策略 |
@@ -107,6 +107,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | MenuDismissMonitor.Register / Unregister / IsInsideMenuTree | 仅可见托管菜单注册；WH_MOUSE_LL 只读取左 / 右键按下坐标，不做系统改动、不吞输入；菜单及可见子菜单内的点击放行，其余点击排队关闭对应菜单；钩子安装失败只记录并降级；Dispose 兜底卸载 |
 | HostShortcutCatalog.Upgrade / Tab1–9 / LastTab | 读取旧 settings.json 时按命令补齐默认绑定（如 Ctrl+0），保留已有自定义 / 禁用项，再执行数量与重复校验；Ctrl+1–9 跳到标记 1–9、Ctrl+0 跳到标记 0，不再按标签位置或最后一个；数字命令可在设置中重绑或禁用 |
 | MainForm.SelectMarkedTab / HostController.SetMark / WindowSession.MarkSlot | 数字标记先标记后使用：只按 MarkSlot 查找 Attached 且未请求关闭的标签；未标记数字不跳转。0–9 一对一，重复标记自动从旧标签移除；标记是宿主内存态，不写盘、不改窗口身份，标签关闭 / 分离即消失 |
+| HostController.ApplyWorkspaceAlias / UpdateNativeTitle / RenameTab | ApplyWorkspaceAlias 用于打开会话 / 标签组时恢复保存的别名（CustomTitle 立即显示，标记 WorkspaceAlias）；PollWindows 读到原生标题变化时 UpdateNativeTitle 更新 Title 并释放 WorkspaceAlias，使页签名称跟随新目录；手动 RenameTab / ResetTabTitle 清除标记，自定义别名不受导航影响 |
 | TabManagementPolicy.CloseSuccessor | 关闭请求发送后 / 活动标签消失后优先左邻再右邻；跳过恢复中 / 已请求关闭 / 同轮消失；关闭后台标签返回当前活动 |
 | TabStrip.SetTrailingControl / ShowPendingCreation / CompletePendingCreation / SetActivePending / MiddleClose / TooltipFor / TabButton.HitClose | 尾部动作控件不参与标签测宽 / 插入点，换行时与最后一个标签同排（优先微缩最后标签、必要时一起下移）；新建占位是唯一活动标签，完成 / 移除时清除活动占位；× 固定预留列、仅 Attached 可命中且不启动拖动；中键 / × 只触发关闭回调，由宿主复用精确 `WM_CLOSE`，不分离 / 不持久化；Tooltip 只读缓存目录 |
 | TabStrip 滚动 / 布局 | 不使用 AutoScroll 与原生 WS_HSCROLL / WS_VSCROLL；自绘 4 逻辑 px 圆角浮条，横向仅单行溢出、纵向仅多行超过 MaximumTabRows，两轴不会同时出现；ApplyScroll 统一钳制，Reveal / 拖动自动滚动 / 滚轮共用；滚动条按下由标签栏捕获处理，不启动窗口拖动 |

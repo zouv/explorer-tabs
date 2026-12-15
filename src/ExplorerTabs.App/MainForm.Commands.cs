@@ -45,7 +45,7 @@ namespace ExplorerTabs.App
                 catch (Exception error) { log.Write("Close: reopen directory unavailable; still close only explicit identity", error); }
                 if (closing || IsDisposed || exitPreparing || workspaceOperation != null || !controller.Sessions.Contains(session)) return;
                 controller.RequestClose(session); if (reopen != null) pendingClosed[session] = reopen;
-                workspaceTouched = true;
+                MarkWorkspaceChanged();
                 log.Write($"Close requested HWND=0x{session.Identity.Handle:X}; elapsedMs={elapsed.ElapsedMilliseconds}; journal retained until disappearance; no detach/process kill");
                 closeMonitor.Start();
                 status.Text = "已请求关闭；正在快速确认目标窗口，不强制结束进程。";
@@ -95,7 +95,7 @@ namespace ExplorerTabs.App
                         if (closedTabs.Count >= 20) { var recent = closedTabs.Take(19).Reverse().ToArray(); closedTabs.Clear(); foreach (var item in recent) closedTabs.Push(item); }
                         closedTabs.Push(entry); pendingClosed.Remove(session);
                     }
-                    directoryCache.Remove(session); workspaceTouched = true;
+                    directoryCache.Remove(session); MarkWorkspaceChanged();
                 }
                 else if (session.State == SessionState.Attached && session.CloseRequestedUtc != null && DateTime.UtcNow - session.CloseRequestedUtc.Value > TimeSpan.FromSeconds(6))
                 {
