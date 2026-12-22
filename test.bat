@@ -3,39 +3,43 @@ chcp 65001 >nul
 setlocal EnableExtensions
 
 rem ============================================================
-rem  ExplorerTabs - 完整安全自动检查
-rem  build.ps1 + NativeSmoke / CrossProcessSmoke / TabUiSmoke /
-rem  CreationUiSmoke / WorkspaceUiSmoke
-rem  用法: test.bat [-OutputDirectory <目录>]
-rem  等价命令: sh manager.sh test
-rem
-rem  测试不启动真实 Explorer、不显示交互宿主、不注册全局钩子。
+rem  ExplorerTabs - Test: run scripts/test.ps1
+rem  Pure PowerShell entry; no Git Bash required.
+rem  Mirrors: sh manager.sh test
 rem ============================================================
 
 pushd "%~dp0"
+if errorlevel 1 exit /b 1
 
+where pwsh >nul 2>&1
+if errorlevel 1 goto :TryWindowsPowerShell
+set "PS=pwsh"
+goto :Run
+:TryWindowsPowerShell
 where powershell >nul 2>&1
 if errorlevel 1 goto :NoPowerShell
+set "PS=powershell"
 
+:Run
 echo ============================================================
-echo  Test   ^|  build + 全部安全 smoke
+echo  Test  ^|  scripts\test.ps1
 echo ============================================================
-
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\build.ps1" -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke %*
-set "EXITCODE=%ERRORLEVEL%"
-if not "%EXITCODE%"=="0" (
-    echo.
-    echo [FAILED] 部分检查失败。
-    popd
-    exit /b %EXITCODE%
-)
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\test.ps1" %*
+set "RC=%ERRORLEVEL%"
+popd
+if not "%RC%"=="0" goto :Fail
 
 echo.
-echo [SUCCESS] 全部安全自动检查通过。
-popd
+echo [SUCCESS] All tests passed.
 exit /b 0
 
 :NoPowerShell
-echo [ERROR] 未找到 powershell.exe。
+echo [ERROR] PowerShell not found. Install PowerShell 7 or use Windows PowerShell 5.1.
 popd
 exit /b 1
+
+:Fail
+echo.
+echo [FAILED] test failed ^(exit code %RC%^).
+if not "%EXPLORER_TABS_NO_PAUSE%"=="1" pause
+exit /b %RC%

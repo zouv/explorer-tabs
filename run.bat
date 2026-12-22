@@ -3,43 +3,54 @@ chcp 65001 >nul
 setlocal EnableExtensions
 
 rem ============================================================
-rem  ExplorerTabs - 显式启动脚本（真实交互宿主）
-rem  用法: run.bat [release|dev]
-rem        默认 release = dist\release\unpack\ExplorerTabs.exe
-rem        dev     = .runtime\build\ExplorerTabs-dev\ExplorerTabs.exe
-rem  等价命令: sh manager.sh run（仅 release）
-rem
-rem  安全: 仅由用户手动运行；本脚本不会接管、关闭或结束已有 Explorer / 宿主。
-rem        运行前请先正常退出旧宿主。
+rem  ExplorerTabs - run: start the built app (dev = Debug, release = Release).
+rem  Pure PowerShell entry; no Git Bash required.
+rem  Mirrors: sh manager.sh run
 rem ============================================================
 
 pushd "%~dp0"
+if errorlevel 1 exit /b 1
 
 set "MODE=%~1"
-if "%MODE%"=="" set "MODE=release"
-
-if /I "%MODE%"=="release" (
-    set "EXE=dist\release\unpack\ExplorerTabs.exe"
-    set "HINT=先运行 package.bat 生成正式包"
-) else if /I "%MODE%"=="dev" (
-    set "EXE=.runtime\build\ExplorerTabs-dev\ExplorerTabs.exe"
-    set "HINT=先运行 build.bat 生成开发快照"
-) else (
-    echo [ERROR] 未知模式：%MODE%
-    echo         用法: run.bat [release^|dev]
-    popd
-    exit /b 2
-)
-
-if not exist "%EXE%" (
-    echo [ERROR] 未找到 %EXE%
-    echo         %HINT%。
-    popd
-    exit /b 1
-)
-
-echo [INFO] 启动 %EXE%
-echo        这是真实交互宿主；请先确认旧宿主已正常退出。
-start "" "%EXE%"
+if "%MODE%"=="" set "MODE=Debug"
+if /I "%MODE%"=="dev" set "MODE=Debug"
+if /I "%MODE%"=="release" set "MODE=Release"
+if /I "%MODE%"=="Debug" goto :ModeOk
+if /I "%MODE%"=="Release" goto :ModeOk
+echo [ERROR] Unknown mode: %MODE%
+echo         Usage: run.bat [dev^|release]
 popd
+exit /b 2
+
+:ModeOk
+where pwsh >nul 2>&1
+if errorlevel 1 goto :TryWindowsPowerShell
+set "PS=pwsh"
+goto :Run
+:TryWindowsPowerShell
+where powershell >nul 2>&1
+if errorlevel 1 goto :NoPowerShell
+set "PS=powershell"
+
+:Run
+echo ============================================================
+echo  Run    ^|  scripts\desktop.ps1 start -Configuration %MODE%
+echo ============================================================
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\desktop.ps1" start -Configuration %MODE%
+set "RC=%ERRORLEVEL%"
+popd
+if not "%RC%"=="0" goto :Fail
+echo.
+echo [SUCCESS] App started.
 exit /b 0
+
+:NoPowerShell
+echo [ERROR] PowerShell not found. Install PowerShell 7 or use Windows PowerShell 5.1.
+popd
+exit /b 1
+
+:Fail
+echo.
+echo [FAILED] run failed ^(exit code %RC%^).
+if not "%EXPLORER_TABS_NO_PAUSE%"=="1" pause
+exit /b %RC%

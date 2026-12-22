@@ -78,8 +78,9 @@
 
 
 - 技术栈：C# / WinForms / .NET Framework 4.8 / x64，无第三方 NuGet。
-- 构建/运行：手动运行 dist/release/unpack/ExplorerTabs.exe（由 package.bat 产出）；开发期可用 dev.bat（构建后启动 `.runtime/build/ExplorerTabs-dev` 快照，检测到运行中宿主时列出进程并询问，输入 Y 才关闭并继续）；打包：package.bat / sh manager.sh package；测试/校验：powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke；lint：构建 TreatWarningsAsErrors=true；bash check-docs.sh。
-- 发布资产：GitHub Release 上传正式 `dist/release/ExplorerTabs_<版本>_x64-unpack.zip`、`dist/release/ExplorerTabs_<版本>_x64-setup.exe`（per-user 安装包）与 `dist/release/SHA256SUMS.txt`；`dist/dev` 的 `*-unpack-debug.zip`（PDB / 构建日志 / `build-info.txt`）仅本地排障，不上传。
+- 构建/运行：命令唯一来源是 `manager.sh`（`sh manager.sh help`）；构建 `sh manager.sh build`，开发运行 `sh manager.sh dev`，运行/停止/状态 `run/start/stop/status`；打包 `sh manager.sh package`（或 `package.bat`，使用模板 WinForms 脚手架）；测试 `sh manager.sh test`（加 `--native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke` 运行完整安全验证）；总检 `sh manager.sh verify`。`scripts/*.ps1` 必须兼容 PowerShell 5.1，ASCII + LF。
+- 打包：模板 `scripts/package.ps1` 在 `.runtime\staging` publish Debug / Release，生成 `dist\dev` / `dist\release\unpack`、release zip、可选 per-user `setup.exe`（Inno Setup 6）与 `SHA256SUMS.txt`，成功后 `Publish-PackageSet` 事务替换并清理本次 staging；`scripts/package-extra.ps1` 把 README 引用的截图/图标复制进 Release 包；`scripts/test-package.ps1` 做隔离打包事务检查。
+- 发布资产：GitHub Release 上传正式 `dist/release/ExplorerTabs_<版本>_win-x64-unpack.zip`、`dist/release/ExplorerTabs_<版本>_win-x64-setup.exe`（per-user 安装包）与 `dist/release/SHA256SUMS.txt`；`dist/dev` 的 `*-unpack-debug.zip`（PDB / `build-info.txt`）仅本地排障，不上传。
 - 代码风格：匹配现有风格（命名、目录约定、注释语言），改动小而聚焦。
 -
 
@@ -113,9 +114,11 @@
 
 ## 4. 验证（改完怎么确认没坏）
 
-- 改代码后至少：`powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke`（或 `构建 TreatWarningsAsErrors=true；bash check-docs.sh`）。
-- 能跑起来时：`手动运行 dist/v0.6.1-release/ExplorerTabs.exe` 后实测；UI/交互改动尽量实跑确认。
-- **文档体检（机械兜底）**：`sh check-docs.sh` —— 查占位符残留 / HANDOFF·ARCHITECTURE 体量 / CHANGELOG 疑似漏记。它只判「脚本能判的」；**语义漂移**（图谱↔代码是否对得上）仍需 `doc-audit`。建议接入 pre-commit / CI。
+- 环境自检：`sh manager.sh doctor`（.NET SDK / PowerShell / 目标框架 / Inno Setup）。
+- 构建 / 测试 / 总检：`sh manager.sh build`、`sh manager.sh test`（完整 smoke：`sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke`）、`sh manager.sh verify`。
+- 打包：`sh manager.sh package`（产物在 `dist/dev` 与 `dist/release`；无 Inno Setup 时只警告并跳过 setup.exe；`--skip-installer` 显式跳过）。
+- 双击脚本：`dev.bat` `run.bat` `stop.bat` `build.bat` `test.bat` `verify.bat` `package.bat` `clean.bat` `ci.bat`；只处理可执行文件位于本仓库内的 ExplorerTabs，`EXPLORER_TABS_NO_PAUSE=1` 跳过失败暂停。
+- 文档体检：`sh manager.sh check-docs` / `sh check-docs.sh`（占位符残留 / HANDOFF·ARCHITECTURE 体量 / CHANGELOG 疑似漏记；`--strict` 可选）。语义漂移仍需 `doc-audit`。
 
 ---
 
@@ -184,4 +187,4 @@
 - docs 中已有源码/历史发布路径保留为历史；当前源码根为 D:/Git/zgithub/explorer-tabs。旧目录是只读备份，不再开发。
 - 不自动提交、推送、终止旧宿主；真实 Shell 创建需人工验证，fake 测试不能宣称真机通过。唯一例外：`package.bat` / `dev.bat` 在用户输入 `Y` 确认后关闭运行中的宿主。
 
-<!-- vibe-coding-starter 2026-11-10.1 · 文档体系版本标记：初始化时保留，用来判断本项目的规则是否需要随模板升级 -->
+<!-- vibe-coding-starter 2026-12-23.3 · 文档体系版本标记：初始化时保留，用来判断本项目的规则是否需要随模板升级（变更记录见模板仓库 vibe-coding-starter/README.md） -->

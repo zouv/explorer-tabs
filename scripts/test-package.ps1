@@ -1,4 +1,4 @@
-﻿# Isolated fake packaging: no host process lookup/exit, no writes to real dist.
+# Isolated checks for PackageTransaction.ps1; never touches the real dist directory.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'PackageTransaction.ps1')
@@ -9,70 +9,28 @@ function Check-Package([bool]$condition, [string]$message) {
     if (-not $condition) { throw "FAIL: $message" }
     $script:checks++; Write-Host "PASS $message"
 }
-function New-Fixture([string]$name) {
+function New-DistFixture([string]$name) {
     $case = Join-Path $fixture $name
-    foreach ($dir in @('scripts', 'installer', 'dist\dev', 'dist\release', 'dist\v-old-release', 'src\ExplorerTabs.App\bin\Debug\net48', 'src\ExplorerTabs.App\bin\Release\net48', 'assets\icons', 'assets\screenshots')) {
+    foreach ($dir in @('dist\dev', 'dist\release', 'dist\v-old-release')) {
         New-Item -ItemType Directory -Path (Join-Path $case $dir) -Force | Out-Null
+        $leaf = Split-Path -Leaf $dir
+        [IO.File]::WriteAllText((Join-Path $case "$dir\old.txt"), "old-$leaf")
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'package.ps1'), (Join-Path $PSScriptRoot 'PackageTransaction.ps1') -Destination (Join-Path $case 'scripts')
-    Copy-Item -LiteralPath (Join-Path $root 'installer\ExplorerTabs.iss') -Destination (Join-Path $case 'installer')
-    foreach ($config in @('Debug', 'Release')) {
-        foreach ($file in @('ExplorerTabs.exe', 'ExplorerTabs.exe.config', 'ExplorerTabs.Core.dll', 'ExplorerTabs.pdb', 'ExplorerTabs.Core.pdb')) {
-            Copy-Item -LiteralPath (Join-Path $root "src\ExplorerTabs.App\bin\Release\net48\$file") -Destination (Join-Path $case "src\ExplorerTabs.App\bin\$config\net48\$file")
-        }
+    foreach ($dir in @('dev', 'release')) {
+        New-Item -ItemType Directory -Path (Join-Path $case "stage\$dir") -Force | Out-Null
+        [IO.File]::WriteAllText((Join-Path $case "stage\$dir\new.txt"), 'new')
     }
-    foreach ($file in @('README.md', 'assets\icons\explorer-tabs-a.svg', 'assets\screenshots\main-window.png', 'assets\screenshots\multi-row.png')) {
-        [IO.File]::WriteAllText((Join-Path $case $file), 'fixture-only')
-    }
-    Copy-Item -LiteralPath (Join-Path $root 'assets\icons\explorer-tabs-a.ico') -Destination (Join-Path $case 'assets\icons')
-    foreach ($dir in @('dev', 'release', 'v-old-release')) { [IO.File]::WriteAllText((Join-Path $case "dist\$dir\old.txt"), "old-$dir") }
     return $case
 }
-function Invoke-Fixture([string]$case, [string]$version, [bool]$buildFailure = $false) {
-    & {
-        param($case, $fakeVersion, $failBuild)
-        # Never call real process enumeration or dotnet from a copied package script.
-        function Get-Process { return @() }
-        function dotnet {
-            if ($args[0] -eq 'build') { throw 'injected build failure' }
-            if ($args[0] -eq '--version') { return 'fixture-sdk' }
-            return $fakeVersion
-        }
-        & (Join-Path $case 'scripts\package.ps1') -SkipBuild:(-not $failBuild)
-    } $case $version $buildFailure
-}
-$version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $root 'src\ExplorerTabs.App\bin\Release\net48\ExplorerTabs.exe')).Version.ToString(3)
 try {
-    foreach ($reason in @('missing', 'stale', 'build', 'zip')) {
-        $case = New-Fixture $reason
-        $expectedVersion = $version
-        if ($reason -eq 'missing') { Remove-Item -LiteralPath (Join-Path $case 'src\ExplorerTabs.App\bin\Debug\net48\ExplorerTabs.exe') }
-        if ($reason -eq 'stale') { $expectedVersion = '9.9.9' }
-        if ($reason -eq 'zip') {
-            Add-Content -LiteralPath (Join-Path $case 'scripts\PackageTransaction.ps1') -Value 'function Test-PackageZip { throw "injected zip validation failure" }'
-        }
-        $failed = $false
-        try { Invoke-Fixture $case $expectedVersion ($reason -eq 'build') } catch {
-            $expectedError = @{ missing = 'Missing build output'; stale = 'Stale build version'; build = 'injected build failure'; zip = 'injected zip validation failure' }[$reason]
-            if (-not $_.Exception.Message.Contains($expectedError)) { throw }
-            $failed = $true
-        }
-        Check-Package $failed "$reason failure detected"
-        foreach ($dir in @('dev', 'release', 'v-old-release')) {
-            Check-Package (([IO.File]::ReadAllText((Join-Path $case "dist\$dir\old.txt"))) -eq "old-$dir") "$reason retains $dir bytes"
-        }
-    }
-    $case = New-Fixture 'success'; Invoke-Fixture $case $version
-    Check-Package ((Test-Path -LiteralPath (Join-Path $case "dist\release\ExplorerTabs_$($version)_x64-unpack.zip")) -and (Test-Path -LiteralPath (Join-Path $case 'dist\release\unpack\ExplorerTabs.exe'))) 'success publishes complete release'
-    Check-Package ((Test-Path -LiteralPath (Join-Path $case "dist\dev\ExplorerTabs_$($version)_x64-unpack-debug.zip")) -and -not (Test-Path -LiteralPath (Join-Path $case 'dist\dev\old.txt'))) 'success replaces dev only after validation'
-    Check-Package (Test-Path -LiteralPath (Join-Path $case 'dist\v-old-release\old.txt')) 'history survives success'
-    Check-Package (@(Get-ChildItem -LiteralPath (Join-Path $case '.runtime\staging') -Directory).Count -eq 0) 'success cleans only own staging directory'
-    # Inject second promotion failure after dev has already moved: restore both directories.
-    $case = New-Fixture 'rollback'; $stage = Join-Path $case 'stage'
-    foreach ($dir in @('dev', 'release')) {
-        New-Item -ItemType Directory -Force -Path (Join-Path $stage $dir) | Out-Null
-        [IO.File]::WriteAllText((Join-Path $stage "$dir\new.txt"), 'new')
-    }
+    $case = New-DistFixture 'success'
+    Publish-PackageSet $case (Join-Path $case 'stage') (Join-Path $case 'dist')
+    Check-Package ((Test-Path -LiteralPath (Join-Path $case 'dist\dev\new.txt')) -and (Test-Path -LiteralPath (Join-Path $case 'dist\release\new.txt'))) 'success publishes dev and release'
+    Check-Package (Test-Path -LiteralPath (Join-Path $case 'stage\previous\dev\old.txt')) 'success preserves previous dev in staging backup'
+    Check-Package (Test-Path -LiteralPath (Join-Path $case 'dist\v-old-release\old.txt')) 'unrelated dist sibling survives success'
+
+    $case = New-DistFixture 'rollback'
+    $stage = Join-Path $case 'stage'
     $script:promotionFailed = $false
     & {
         param($case, $stage)
@@ -84,14 +42,35 @@ try {
         try { Publish-PackageSet $case $stage (Join-Path $case 'dist') } catch { $script:promotionFailed = $true }
     } $case $stage
     Check-Package $script:promotionFailed 'second promotion failure detected'
-    foreach ($dir in @('dev', 'release')) { Check-Package (([IO.File]::ReadAllText((Join-Path $case "dist\$dir\old.txt"))) -eq "old-$dir") "transaction rolls back $dir" }
-    $escape = $false; try { Assert-PackagePath (Join-Path $fixture '..\..\escape') $fixture | Out-Null } catch { $escape = $true }
+    foreach ($name in @('dev', 'release')) {
+        Check-Package (([IO.File]::ReadAllText((Join-Path $case "dist\$name\old.txt"))) -eq "old-$name") "transaction rolls back $name"
+    }
+
+    $escape = $false
+    try { Assert-PackagePath (Join-Path $fixture '..\..\escape') $fixture | Out-Null } catch { $escape = $true }
     Check-Package $escape 'workspace escape rejected before filesystem mutation'
-    $badZip = Join-Path $fixture 'bad.zip'; [IO.File]::WriteAllText($badZip, 'not-a-zip')
-    $bad = $false; try { Test-PackageZip (Join-Path $case 'dist\dev') $badZip '' } catch { $bad = $true }
+
+    $badZip = Join-Path $fixture 'bad.zip'
+    [IO.File]::WriteAllText($badZip, 'not-a-zip')
+    $bad = $false
+    try { Test-PackageZip (Join-Path $case 'dist\dev') $badZip '' } catch { $bad = $true }
     Check-Package $bad 'corrupt ZIP rejected'
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipSource = Join-Path $fixture 'zip-source'
+    New-Item -ItemType Directory -Path $zipSource -Force | Out-Null
+    $content = Join-Path $zipSource 'hello.txt'
+    [IO.File]::WriteAllText($content, 'hello')
+    $goodZip = Join-Path $fixture 'good.zip'
+    $archive = [IO.Compression.ZipFile]::Open($goodZip, [IO.Compression.ZipArchiveMode]::Create)
+    try { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $content, 'pkg/hello.txt') | Out-Null } finally { $archive.Dispose() }
+    Test-PackageZip $zipSource $goodZip 'pkg'
+    Check-Package $true 'valid ZIP with prefix accepted'
+
     Write-Host "PASS: $checks isolated package checks. Real dist and running hosts untouched."
-} finally {
+}
+finally {
     $cleanup = Assert-PackagePath $fixture $root
     Remove-Item -LiteralPath $cleanup -Recurse -Force
 }

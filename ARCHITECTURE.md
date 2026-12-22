@@ -21,7 +21,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | 窗口尺寸 / 最大化记忆 | MainForm.WindowPreferences.cs、WindowPlacementTracker.cs、AppSettings.cs、WindowPreferencesTests.cs | Shell ABI、工作区库 |
 | 分离 / 事故恢复 / 重启会话引导 | HostController.cs、NativeWindowApi.cs、RestorePresentation.cs、RecoveryJournal.cs、Program.cs、MainForm.WorkspaceUi.cs、MainForm.cs（ClearRestoredSessionOnExit）、Program.JournalTests / WorkspaceUiTests | 收藏管理、快捷键设置 UI |
 | 产品 / 工程改名 / 旧版兼容 | ProductIdentity.cs、Program.cs、BrandingTests.cs、工程文件、scripts/build.ps1 | Shell ABI、原生恢复执行 |
-| 发布 / 自动验证 / 打包 | scripts/build.ps1、scripts/package.ps1、installer/ExplorerTabs.iss、build.bat / test.bat / verify.bat / clean.bat / run.bat / dev.bat / ci.bat、package.bat、manager.sh、Directory.Build.props、tests/ExplorerTabs.Tests | 用户历史反馈、界面实现细节 |
+| 发布 / 自动验证 / 打包 | manager.sh、scripts/build.ps1 / test.ps1 / dev.ps1 / package.ps1 / package-extra.ps1 / test-package.ps1 / _common.ps1 / PackageTransaction.ps1、installer/ExplorerTabs.iss、根目录 *.bat、Directory.Build.props、tests/ExplorerTabs.Tests | 用户历史反馈、界面实现细节 |
 
 ## 1. 文件职责
 | 文件 | 职责 |
@@ -63,8 +63,8 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | tests/ExplorerTabs.Tests/MenuConsistencyTests.cs | 菜单文案 / 空态 / 忙碌 / 只读 / 快照 / 身份 / 容量 / 快捷键 / 托盘刷新；可选三档缩放离屏菜单 |
 | tests/ExplorerTabs.Tests/ResponsivenessTests.DuplicatePlacementUiTests / WorkspaceUiTests.StartupRecoveryOfferTests / Program.AllMissingJournalTests / StartupRecoveryTests | 复制锚点 / 尾插控件复用、全失效仅清日志 / 启动分流与横条显式会话重开；fake 与独立日志，不读实际用户数据 |
 | tests/ExplorerTabs.Tests/Program.cs、FeatureTests.cs、CreationUiTests.cs、ShellInteropTests.cs | 基线断言、fake Shell、自建透明窗口、隐藏 UI 与原生 ABI stub |
-| scripts/build.ps1、scripts/package.ps1、build.bat / test.bat / verify.bat / clean.bat / run.bat / dev.bat / ci.bat、package.bat、manager.sh、Directory.Build.props | net48 / x64 / 版本单一来源、受保护开发快照、可选安全 smoke；.bat 仅做参数透传与前置检查；dev.bat 构建后启动开发快照，运行中宿主需用户确认后才关闭；package 产出 dev zip + release unpack/zip，运行中宿主需用户确认后才关闭 |
-| scripts/PackageTransaction.ps1、scripts/test-package.ps1 | 包路径约束、双目录发布 / 回滚、zip 全项校验；fake 进程 / 构建与独立 fixture 的打包故障注入，不写真实 dist |
+| manager.sh、scripts/build.ps1 / test.ps1 / dev.ps1 / package.ps1 / package-extra.ps1、build.bat / test.bat / verify.bat / clean.bat / run.bat / stop.bat / dev.bat / ci.bat、package.bat、Directory.Build.props | 模板 WinForms 脚手架：manager.sh 唯一命令源；Directory.Build.props 的 WindowsTfm / BaseTfm、Version 单一来源；scripts/*.ps1 分发构建 / 测试 / 启停 / 打包；dev/package 只处理仓库内 ExplorerTabs；package 产出 dev zip + release unpack/zip/setup.exe；package-extra.ps1 把 README 引用的截图 / 图标复制进 Release 包 |
+| scripts/PackageTransaction.ps1、scripts/test-package.ps1 | 包路径约束、双目录发布 / 回滚、zip 全项校验；独立 fixture 的打包事务故障注入，不写真实 dist |
 | installer/ExplorerTabs.iss | Inno Setup 6 per-user 安装脚本：从 `dist/release/unpack` 收集文件，安装到 `%LOCALAPPDATA%\Programs\ExplorerTabs`，创建开始菜单 / 可选桌面快捷方式与卸载入口；卸载保留用户数据 |
 | src/ExplorerTabs.Core/WorkspaceCapturePolicy.cs、tests/ExplorerTabs.Tests/ResponsivenessTests.cs | 会话捕获单项 / 总量 / 退出预算；隐藏可见性、占位绑定、控件复用、快速关闭及菜单回归 |
 | dist/、artifacts/ | Git 忽略的发布与验证产物：`dist/dev` 版本化 debug zip、`dist/release/unpack` + release zip；历史 `dist/vX-release` 原样保留；artifacts/ 存离屏图像与验证日志 |
@@ -130,8 +130,8 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 
 ## 5. 构建与安全验证
 Windows + .NET SDK + .NET Framework 4.8 Developer Pack，无第三方 NuGet。
-入口：powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke。
-scripts/build.ps1 基础单元检查后自动运行 scripts/test-package.ps1 的 25 项隔离打包断言；完整 smoke 加 ResponsivenessTests。打包测试以独立 Guid fixture 与 fake 进程 / 构建做异常注入，绝不读取真实宿主或替换真实 dist。
+入口：`sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke`。
+`scripts/test.ps1` 先构建解决方案并运行控制台断言，再可选传入 smoke 参数并运行 `scripts/test-package.ps1` 的隔离打包事务检查（使用独立 fixture，不读取真实宿主或替换真实 dist）。完整 smoke 加 ResponsivenessTests。
 测试不启动真实 Shell、不 Show 交互宿主、不注册全局钩子；原生 COM stub 只本机 PIDL 解析。--workspace-ui-smoke 包含工作空间 / 窗框 / 菜单一致性隐藏 UI 测试；设置 EXPLORERTABS_TEST_MENU_RENDER_DIRECTORY 可额外生成 100% / 125% / 150% 的 15 张离屏菜单与布局断言，不打开真实菜单；--chrome-ui-smoke 可单独运行。--render-ui / --render-tabs / --render-tabs-hover / --render-workspace / --render-picker / --render-settings / --render-settings-keys / --render-rename / --render-about 生成隐藏实际控件图像。
 --cross-process-smoke 现在还启动 `--native-helper-unaware` 子进程：子进程在创建窗口前设为 DPI Unaware，主进程验证 context 读取、白名单判定、有效 DPI 相等时的跨 context SetParent / 布局 / Detach 恢复；有效 DPI 不同则验证拒绝路径。同进程跨 context 仍失败，不在覆盖范围。
 0.6.2 发布包 dist/v0.6.2-release/ExplorerTabs.exe 原样保留；当前打包入口与 dist 规则见 §3.7；保留所有旧 dist 原文件名 / 内容，清理仅限已核验项目 bin / obj；最终验证数量以 CHANGELOG / HANDOFF 为准。

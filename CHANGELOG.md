@@ -3,6 +3,12 @@
 用户可感知变化按版本归档，遵循新增 / 变更 / 修复 / 移除 / 安全类别。
 历史版本准确发布日期未补造；迁移日为 2026-10-25。
 
+## [未发布]
+
+### 变更
+- 构建、测试、打包与启停脚本统一对齐 `vibe-coding-starter` 的 `desktop-dotnet-winforms` 模板：统一 `manager.sh` 命令、`scripts/*.ps1` 布局、`Directory.Build.props` 的 `WindowsTfm` / `BaseTfm` 与发布包命名（`_win-x64-unpack.zip`、`_win-x64-setup.exe`）；项目专属完整 smoke 参数保留在 `sh manager.sh test --native-smoke ...`。
+- `scripts/test-package.ps1` 改为针对模板 `PackageTransaction.ps1` 的隔离打包事务检查（成功发布、失败回滚、路径逃逸、zip 校验）。
+
 ## [1.1.0] — 2026-12-15
 
 ### 新增

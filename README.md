@@ -119,8 +119,8 @@
 
 | 文件 | 说明 |
 |---|---|
-| `ExplorerTabs_<版本>_x64-setup.exe` | 安装版（per-user，无需管理员权限） |
-| `ExplorerTabs_<版本>_x64-unpack.zip` | 免安装版（解压后双击运行） |
+| `ExplorerTabs_<版本>_win-x64-setup.exe` | 安装版（per-user，无需管理员权限） |
+| `ExplorerTabs_<版本>_win-x64-unpack.zip` | 免安装版（解压后双击运行） |
 | `SHA256SUMS.txt` | 上述附件的 SHA-256 校验值 |
 
 安装版安装到 `%LOCALAPPDATA%\Programs\ExplorerTabs`，提供开始菜单 / 可选桌面快捷方式与卸载入口，卸载保留用户数据；免安装版解压后双击 `ExplorerTabs.exe` 即可运行。
@@ -184,72 +184,60 @@ ExplorerTabs 是实验性项目，**不是生产级窗口管理器**。
 
 ## 从源码构建
 
-需要 .NET SDK 与 .NET Framework 4.8 Developer Pack。项目不依赖第三方 NuGet 包。
-
-```powershell
-# 构建并运行基础检查
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1
-
-# 完整安全自动检查（不启动真实 Explorer / 交互宿主 / 全局钩子）
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1 `
-  -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke
-```
-
-测试是独立 console runner，不是 `dotnet test` / xUnit。默认构建输出到 `.runtime\build\ExplorerTabs-dev`（已 gitignore）；可用 `-OutputDirectory` 指定其他位置。
-
-Git Bash 入口：
+需要 .NET SDK、.NET Framework 4.8 Developer Pack 与 Git Bash；生成 per-user 安装包还需 Inno Setup 6（可选）。项目不依赖第三方 NuGet 包。
 
 ```bash
-bash manager.sh build      # 构建 + 基础检查
-bash manager.sh test       # 完整安全自动检查
-bash manager.sh package    # 打包
-bash manager.sh check-docs # 文档机械体检
+sh manager.sh doctor   # 检查 .NET SDK / PowerShell / 目标框架 / Inno Setup
+sh manager.sh build    # 构建 Debug 解决方案
+sh manager.sh test     # 构建并运行独立 console 测试 + 隔离打包检查
+
+# 完整安全自动检查（不启动真实 Explorer / 交互宿主 / 全局钩子）
+sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke
+
+sh manager.sh package  # 打包到 dist/dev 与 dist/release
 ```
+
+测试是独立 console runner，不是 `dotnet test` / xUnit。开发构建输出在标准 `src\...\bin\Debug`，由 `dev.bat` / `sh manager.sh dev` 构建后启动；`sh manager.sh run [dev|release]` 启动已构建程序。
 
 ## 构建命令 manager.sh
 
-所有命令通过 `sh manager.sh <命令>` 执行（Windows 用 Git Bash），与 `sh manager.sh help` 一致：
+所有命令通过 `sh manager.sh <命令>` 执行（Windows 用 Git Bash），与 `sh manager.sh help` 一致；开关写成 `--kebab-case`（会转成 PowerShell 的 `-PascalCase`）：
 
 | 命令 | 说明 |
 |---|---|
-| `build` | 构建 Debug / Release 产物 |
-| `test` | 完整安全自动检查（不启动真实 Explorer / 交互宿主 / 全局钩子） |
-| `package` | 打包免安装 zip、per-user setup 到 `dist/` |
-| `run` | 启动已打包的免安装版（显式交互，仅用户要求时） |
-| `check-docs` | 文档体系机械体检 |
+| `build` | 构建解决方案（Debug；`--configuration Release` 出 Release） |
+| `dev` | 构建 Debug 并启动窗口 |
+| `run` | 启动已构建的应用（没有构建产物时先构建） |
+| `start` | 同 `run`（后台启动并记录 `.runtime/app.json`） |
+| `stop` | 请求应用正常退出并等待最多 30 秒（绝不强杀） |
+| `restart` | `stop` 后再 `start` |
+| `status` | 查看是否在运行（pid、exe、启动时间） |
+| `test` | 构建解决方案并运行控制台测试（可加 `--native-smoke` `--cross-process-smoke` `--tab-ui-smoke` `--creation-ui-smoke` `--workspace-ui-smoke`） |
+| `verify` | 交付前总检：test + 严格编译（warnaserror）+ check-docs |
+| `package` | 出包到 `dist/dev`（Debug 调试包）与 `dist/release`（`unpack/` + 免安装 zip + setup.exe + SHA256SUMS） |
+| `clean` | 清理 bin/obj、`dist/`、`.runtime/staging`、`.runtime/package.lock` |
+| `doctor` | 检查 .NET SDK / PowerShell / 目标框架 / Inno Setup |
+| `check-docs` | 文档体系机械体检（同 `sh check-docs.sh`） |
 | `help` | 显示本帮助 |
 
-Windows 批处理入口（与 `manager.sh` 对应）：
-
-```bat
-build.bat    :: 构建 + 基础检查
-test.bat     :: 完整安全自动检查
-verify.bat   :: 警告即错误构建 + 完整安全检查 + 文档体检
-package.bat  :: 打包（检测到运行中宿主时先询问，输入 Y 才关闭）
-run.bat      :: 手动启动 dist\release\unpack（run.bat dev 启动开发快照）
-dev.bat      :: 构建后直接启动开发快照（检测到运行中宿主时直接强制关闭）
-clean.bat    :: 清理 bin / obj / .runtime（保留 dist 与 artifacts）
-ci.bat       :: clean -> verify -> package
-```
-
-`clean.bat` 不会结束运行中的宿主；`dev.bat` 检测到运行中的 ExplorerTabs 时直接强制关闭后继续构建 / 启动；`run.bat` 仅用于你手动启动真实交互宿主。
+Windows 双击脚本（资源管理器）：`dev.bat` `run.bat [dev|release]` `stop.bat` `build.bat` `test.bat` `verify.bat` `package.bat` `clean.bat` `ci.bat`；直接调用 `scripts/*.ps1`，失败时暂停（`EXPLORER_TABS_NO_PAUSE=1` 跳过）。`dev` 会先强制关闭仓库内运行中的 ExplorerTabs；`package` 只处理仓库内同名进程，列出 PID / 路径并询问，仅输入 Y 才先尝试正常退出、12 秒后强制结束，其它输入取消；非交互环境需 `EXPLORER_TABS_FORCE_CLOSE=1` 确认。`run.bat` 仅由用户手动启动真实交互宿主，不会接管、关闭或结束已有 Explorer。`clean` 会清理 `dist/` 与 `.runtime/staging`。
 
 ## 打包
 
-```bat
-package.bat
+```bash
+sh manager.sh package
 ```
 
-版本号单一来源是 `Directory.Build.props` 的 `<Version>`。产物：
+或双击 `package.bat`。版本号单一来源是 `Directory.Build.props` 的 `<Version>`；目标框架在该文件 `WindowsTfm` / `BaseTfm`。产物：
 
 | 路径 | 内容 |
 |---|---|
-| `dist\dev\ExplorerTabs_<版本>_x64-unpack-debug.zip` | Debug + PDB + 构建日志 + `build-info.txt`，zip 内有同名顶层目录；仅本地排障，不上传 Release |
+| `dist\dev\ExplorerTabs_<版本>_win-x64-unpack-debug.zip` | Debug + PDB + `build-info.txt`，zip 内有同名顶层目录；仅本地排障，不上传 Release |
 | `dist\release\unpack\` | Release 免安装可运行目录（不含 PDB，含 README 与截图资源） |
-| `dist\release\ExplorerTabs_<版本>_x64-unpack.zip` | 从 `unpack` 内部打包，解压后 exe 直接在 zip 根下 |
-| `dist\release\ExplorerTabs_<版本>_x64-setup.exe` | Inno Setup per-user 安装包，从 `unpack` 目录生成 |
+| `dist\release\ExplorerTabs_<版本>_win-x64-unpack.zip` | 从 `unpack` 内部打包，解压后 exe 直接在 zip 根下 |
+| `dist\release\ExplorerTabs_<版本>_win-x64-setup.exe` | Inno Setup per-user 安装包，从 `unpack` 目录生成（无 Inno Setup 时跳过） |
 
-打包先在唯一暂存目录校验程序集版本与 zip 内容，成功后事务更新 `dist\dev` / `dist\release`，失败回滚；仅清理本次暂存目录，历史包与其他暂存目录保留。生成 per-user `setup.exe`（Inno Setup 6）与免安装 zip；若检测到运行中的 ExplorerTabs，会列出进程并询问，只有输入 `Y` 才关闭宿主（先尝试正常关闭，12 秒后仍未退出则强制结束）并继续，其它输入取消；不会擅自终止宿主或操作用户 Explorer。
+打包脚本在 `.runtime\staging` 临时 publish Debug / Release，生成 manifest 与 zip，校验后通过 `Publish-PackageSet` 事务替换 `dist\dev` / `dist\release`，失败回滚。`scripts/package-extra.ps1` 会把 README 引用的截图与图标复制进 Release 包。`--skip-installer` 只出 zip；没有 ISCC 时打印警告并仍生成 zip。不会擅自终止宿主或操作用户 Explorer。
 
 ## 项目结构
 
@@ -257,7 +245,8 @@ package.bat
 src/ExplorerTabs.App/     WinForms 界面、窗口外壳、Shell COM 后端
 src/ExplorerTabs.Core/    生命周期、恢复、会话库、策略与 Win32 封装
 tests/ExplorerTabs.Tests/ 独立测试 runner、fake Shell、隐藏 UI 与原生 stub
-scripts/                  构建与打包脚本
+scripts/                  构建、测试、启停、打包与隔离打包检查脚本
+installer/                Inno Setup per-user 安装脚本
 assets/                   图标、截图与嵌入资源
 docs/                     使用说明、技术栈与历史验证记录
 ```
