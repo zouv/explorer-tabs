@@ -67,11 +67,10 @@ namespace ExplorerTabs.App
                 var copy = library.Copy(); copy.LastSession = saved;
                 if (!WorkspaceLibrary.SameSession(library.LastSession, saved)) CommitLibrary(copy);
                 sessionOffer.Visible = false;
-                if (!automatic) status.Text = $"会话已保存：{saved?.Tabs.Count ?? 0} 个普通目录；下次启动可主动恢复。";
             }
             catch (Exception error)
             {
-                if (automatic) { log.Write("Session auto-save failed; prior file retained", error); if (!IsDisposed) status.Text = "会话自动保存未完成，旧会话保留（详见日志）。"; }
+                if (automatic) { log.Write("Session auto-save failed; prior file retained", error); }
                 else throw;
             }
             finally { workspaceOperation = null; workspaceOperationSilent = false; operation.Dispose(); if (!IsDisposed && !closing) SetCreationControls(creation != null); }
@@ -90,7 +89,7 @@ namespace ExplorerTabs.App
                     using (EnterModal()) if (MessageBox.Show(this, "同名标签组已存在，是否替换保存内容？（不关闭窗口）", "保存标签组", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     group.Id = old.Id; copy.Groups.Remove(old);
                 }
-                copy.Groups.Add(group); CommitLibrary(copy); status.Text = "标签组已保存：" + name;
+                copy.Groups.Add(group); CommitLibrary(copy);
             }
             finally { workspaceOperation = null; operation.Dispose(); if (!IsDisposed && !closing) SetCreationControls(creation != null); }
         }
@@ -110,7 +109,6 @@ namespace ExplorerTabs.App
                 BeginRestoreView(saved);
                 try { controller.SetActiveVisible(false); }
                 catch (Exception error) { log.Write("Restore pending view could not hide the active window", error); }
-                status.Text = $"正在恢复「{saved.Name}」；可随时停止，已打开的标签会保留。";
                 log.Write($"Workspace restore started; session={saved.Name}; tabs={saved.Tabs.Count}");
                 for (int i = 0; i < saved.Tabs.Count; i++)
                 {
@@ -154,11 +152,6 @@ namespace ExplorerTabs.App
                     RefreshTabs();
                     if (stopped || failures.Count > 0) ShowRestoreResult(restored, saved.Tabs.Count, failures, stopped);
                     else { restoringWorkspace = false; pendingView.End(); RestoreActiveAfterPending(); }
-                    status.Text = stopped
-                        ? $"已停止恢复：已打开 {restored} / {saved.Tabs.Count} 个标签；其余可手动新建。"
-                        : failures.Count == 0
-                            ? $"恢复完成：已打开 {restored} 个标签。"
-                            : $"恢复完成：已打开 {restored} 个；{failures.Count} 个未打开（详见当前提示与日志）。";
                 }
                 log.Write($"Workspace restore finished; session={saved.Name}; restored={restored}; failed={failures.Count}; stopped={stopped}");
             }
@@ -170,7 +163,6 @@ namespace ExplorerTabs.App
                     if (desired != null || first != null) SelectTab(desired ?? first!);
                     RefreshTabs();
                     ShowRestoreResult(restored, saved.Tabs.Count, failures, true);
-                    status.Text = $"已停止恢复：已打开 {restored} / {saved.Tabs.Count} 个标签；其余可手动新建。";
                 }
                 log.Write($"Workspace restore stopped by user; restored={restored}; failed={failures.Count}");
             }

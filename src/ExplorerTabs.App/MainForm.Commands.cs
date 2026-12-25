@@ -48,7 +48,6 @@ namespace ExplorerTabs.App
                 MarkWorkspaceChanged();
                 log.Write($"Close requested HWND=0x{session.Identity.Handle:X}; elapsedMs={elapsed.ElapsedMilliseconds}; journal retained until disappearance; no detach/process kill");
                 closeMonitor.Start();
-                status.Text = "已请求关闭；正在快速确认目标窗口，不强制结束进程。";
             }
             finally
             {
@@ -73,12 +72,10 @@ namespace ExplorerTabs.App
                 foreach (var target in targets.Where(s => !controller.Sessions.Contains(s)))
                     log.Write($"Close confirmed HWND=0x{target.Identity.Handle:X}; elapsedMs={(DateTime.UtcNow - target.CloseRequestedUtc!.Value).TotalMilliseconds:F0}");
                 CompleteClosedTabs(targets);
-                string closeStatus = status.Text;
                 bool refused = targets.Any(s => s.CloseRequestedUtc == null);
                 var preferred = active != null && controller.Active == null ? TabManagementPolicy.CloseSuccessor(before, active, active, controller.Sessions) : null;
                 EnsureActive(preferred: preferred);
                 if (!before.SequenceEqual(controller.Sessions) || targets.Any(s => s.CloseRequestedUtc == null)) RefreshTabs();
-                if (refused) status.Text = closeStatus;
                 if (!controller.Sessions.Any(s => s.CloseRequestedUtc != null)) closeMonitor.Stop();
             }
             catch (Exception error) { log.Write("Fast close confirmation failed; journal retained", error); }
@@ -101,7 +98,6 @@ namespace ExplorerTabs.App
                 {
                     controller.RetryClose(session); pendingClosed.Remove(session);
                     log.Write($"Close still pending/refused HWND=0x{session.Identity.Handle:X}; kept managed, no forced kill");
-                    status.Text = "Explorer 尚未关闭（可能有对话框），标签仍保留；可再次关闭或分离。";
                 }
             }
         }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Timer = System.Windows.Forms.Timer;
@@ -21,7 +20,6 @@ namespace ExplorerTabs.App
         private readonly PendingCreationPanel pendingView = new PendingCreationPanel { Visible = false };
         private readonly TabStrip tabs = new TabStrip();
         private readonly ComboBox mode = new ComboBox();
-        private readonly Label status = new Label();
         private readonly Timer monitor = new Timer();
         private readonly CheckBox shortcuts = new CheckBox { Text = "Ctrl+Tab", AutoSize = true, Checked = true };
         private TabKeyboardHook? keyboard;
@@ -95,13 +93,7 @@ namespace ExplorerTabs.App
             content.Controls.Add(new WelcomePanel(() => newTab.PerformClick(), () => addWindows.PerformClick()));
             content.Controls.Add(pendingView);
             content.Controls.SetChildIndex(pendingView, 0);
-            var footer = new Panel { Dock = DockStyle.Bottom, Height = 24, BackColor = HostTheme.Canvas };
-            var diagnostic = new IconButton(UiGlyph.Diagnostics, "保存诊断…") { Dock = DockStyle.Right, Width = 32 };
-            chromeTips.SetToolTip(diagnostic, "保存诊断日志");
-            diagnostic.Click += (_, __) => ExportDiagnostics();
-            status.Dock = DockStyle.Fill; status.AutoEllipsis = true; status.Padding = new Padding(10, 2, 0, 0); status.ForeColor = Color.FromArgb(100, 113, 133);
-            footer.Controls.Add(status); footer.Controls.Add(diagnostic);
-            Controls.Add(content); Controls.Add(toolbarHost); Controls.Add(footer);
+            Controls.Add(content); Controls.Add(toolbarHost);
             InitializeChrome();
             content.Resize += (_, __) => LayoutCurrent();
             LocationChanged += (_, __) => { CaptureWindowPlacement(); LayoutCurrent(); };
@@ -151,11 +143,9 @@ namespace ExplorerTabs.App
             monitor.Interval = 1500;
             monitor.Tick += (_, __) => PollWindows();
             closeMonitor.Tick += (_, __) => PollClosingWindows();
-            mode.SelectedIndexChanged += (_, __) => UpdateStatus();
             shortcuts.CheckedChanged += (_, __) => SyncShortcutScope();
             InitializeWindowPlacement();
             InitializeWorkspaceUi(toolbar, toolbarRight);
-            UpdateStatus();
         }
 
         private HostingMode SelectedMode => mode.SelectedIndex == 0 ? HostingMode.Embedded : HostingMode.Grouped;
@@ -195,7 +185,6 @@ namespace ExplorerTabs.App
             RefreshTabs();
             HostingMode requestedMode = SelectedMode;
             SetCreationControls(true);
-            status.Text = source == null ? "正在准备新标签；可取消…" : "正在读取并复制此标签的目录…";
             log.Write($"Create requested; duplicate={source != null}; mode={requestedMode}; source=0x{source?.Identity.Handle ?? 0:X}");
             bool attached = false;
             try
@@ -218,7 +207,6 @@ namespace ExplorerTabs.App
             catch (OperationCanceledException)
             {
                 log.Write("Create cancelled/timeout; no late attachment or fallback; any created window stays independent.");
-                if (!closing && !IsDisposed) status.Text = "新建已取消或超时；若有新窗口，保持独立。Shell 尚未返回时请稍后重试。";
             }
             catch (Exception error)
             {
@@ -361,7 +349,7 @@ namespace ExplorerTabs.App
                 throw new InvalidOperationException("先分离全部窗口再修改挂载模式。");
             settingsStore?.Save(candidate); // Commit storage first; failed saves never partially update live UI.
             settings = candidate.Copy(); mode.SelectedIndex = settings.Mode == HostingMode.Embedded ? 0 : 1;
-            shortcuts.Checked = settings.ShortcutsEnabled && shortcuts.Enabled; tabs.ConfigureLayout(settings.WrapTabs, settings.MaximumTabRows); UpdateToolbarHints(); ShowSessionOffer(); SyncShortcutScope(); UpdateStatus();
+            shortcuts.Checked = settings.ShortcutsEnabled && shortcuts.Enabled; tabs.ConfigureLayout(settings.WrapTabs, settings.MaximumTabRows); UpdateToolbarHints(); ShowSessionOffer(); SyncShortcutScope();
             ApplyGlobalHotkey(settings.GlobalHotkey);
             SyncTrayIcon(); UpdateCloseButtonHint();
             log.Write("Settings applied; persistent=" + (settingsStore != null));
@@ -425,7 +413,6 @@ namespace ExplorerTabs.App
                 log.Write($"Switch HWND=0x{session.Identity.Handle:X}; host-calls-ms={watch.Elapsed.TotalMilliseconds:F2}");
                 RefreshTabs();
                 tabs.Reveal(session);
-                status.Text += $" · 宿主调用 {watch.Elapsed.TotalMilliseconds:F1} ms（非重绘完成时间）";
             });
             SyncShortcutScope();
         }
@@ -497,7 +484,6 @@ namespace ExplorerTabs.App
                 WindowSession? preferred = controller.Active == null && activeBefore != null
                     ? TabManagementPolicy.CloseSuccessor(beforePrune, activeBefore, activeBefore, controller.Sessions) : null;
                 CompleteClosedTabs(beforePrune);
-                string closeStatus = status.Text;
                 bool refused = beforePrune.Any(s => s.CloseRequestedUtc == null && pendingCloseBefore.Contains(s));
                 bool changed = previousCount != controller.Sessions.Count;
                 foreach (var session in controller.Sessions)
@@ -512,7 +498,6 @@ namespace ExplorerTabs.App
                 EnsureActive(preferred: preferred);
                 SyncShortcutScope();
                 if (changed || refused) RefreshTabs();
-                if (refused) status.Text = closeStatus;
                 if (closeAllStarted != default)
                 {
                     if (controller.Sessions.Count == 0 && !closing)
@@ -526,7 +511,7 @@ namespace ExplorerTabs.App
                         exitByClosingSessions = false;
                         exitPreparing = false;
                         RefreshTabs();
-                        status.Text = "仍有会话窗口未关闭，已取消退出；请关闭阻挡的对话框后重试。";
+                        ReportError("仍有会话窗口未关闭，已取消退出。", new InvalidOperationException("请关闭阻挡的对话框后重试。"));
                         log.Write("Exit by closing session windows timed out; host kept open.");
                     }
                 }
@@ -546,7 +531,6 @@ namespace ExplorerTabs.App
                 bool pending = creationRequestId != null;
                 foreach (WelcomePanel welcome in content.Controls.OfType<WelcomePanel>()) welcome.Visible = !pending && controller.Sessions.Count == 0;
                 mode.Enabled = controller.Sessions.Count == 0 && creation == null && workspaceOperation == null;
-                UpdateStatus();
                 SyncShortcutScope();
             }
             finally { refreshing = false; }
@@ -729,14 +713,6 @@ namespace ExplorerTabs.App
             return controller.Active == target;
         }
 
-        private void UpdateStatus()
-        {
-            if (creation != null || workspaceOperation != null || closeReading.Count > 0 || controller.Sessions.Any(s => s.CloseRequestedUtc != null)) return;
-            status.Text =
-            $"{controller.Sessions.Count} 个标签 · {(SelectedMode == HostingMode.Embedded ? "实验性嵌入" : "顶层分组：保留 Explorer 任务栏项")}" +
-            " · 关闭会结束会话窗口；分离会恢复窗口";
-        }
-
         private void OnClosing(object? sender, FormClosingEventArgs e)
         {
             if (!restoringOnExit && e.CloseReason == CloseReason.UserClosing)
@@ -801,7 +777,16 @@ namespace ExplorerTabs.App
                 try { controller.RequestClose(session); requested++; }
                 catch (Exception error) { log.Write($"Exit close request failed HWND=0x{session.Identity.Handle:X}", error); }
             }
-            status.Text = requested > 0 ? "正在关闭所有会话窗口并退出…" : "没有可关闭的标签窗口；请使用“退出并保留窗口”恢复后退出。";
+            if (requested == 0)
+            {
+                closeAllStarted = default;
+                exitByClosingSessions = false;
+                exitPreparing = false;
+                SyncShortcutScope();
+                log.Write($"Exit by closing session windows; requested=0; total={controller.Sessions.Count}");
+                ReportError("无法关闭所有标签并退出。", new InvalidOperationException("没有可关闭的标签窗口；请使用“退出并保留窗口”恢复后退出。"));
+                return;
+            }
             log.Write($"Exit by closing session windows; requested={requested}; total={controller.Sessions.Count}");
         }
 
@@ -834,30 +819,6 @@ namespace ExplorerTabs.App
             using (EnterModal())
                 MessageBox.Show(this, message + "\n\n" + error.Message + "\n\n日志：" + log.FilePath,
                     "ExplorerTabs", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-
-        private void ExportDiagnostics()
-        {
-            // Capture before a modal dialog changes visibility in grouped mode.
-            string windowState = presentation.Snapshot("user-export-before-dialog", discoverStandalone: true) +
-                Environment.NewLine + $"Host UI: version={typeof(MainForm).Assembly.GetName().Version} dpi={DeviceDpi} state={WindowState} bounds={Bounds} client={ClientRectangle} padding={Padding} chrome={chrome?.Bounds} toolbar={commandToolbar?.Bounds} content={content.Bounds} sessionOfferVisible={sessionOffer.Visible} tabWrap={tabs.WrapContents} tabHeight={tabs.Height} horizontalScroll={tabs.HasHorizontalScrollbar()} verticalScroll={tabs.HasVerticalScrollbar()} scroll={tabs.ScrollPosition()}";
-            using (EnterModal())
-            using (var dialog = new SaveFileDialog
-            {
-                Title = "保存诊断包（可能含目录标题与路径，不会自动上传）",
-                Filter = "诊断包 (*.zip)|*.zip", DefaultExt = "zip", AddExtension = true,
-                FileName = "ExplorerTabs-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".zip",
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                RunSafely("诊断包保存失败，请使用新的文件名", () =>
-                {
-                    DiagnosticArchive.Create(dialog.FileName, Path.GetDirectoryName(log.FilePath)!, windowState);
-                    log.Write("Diagnostic archive saved: " + dialog.FileName);
-                    status.Text = "诊断包已保存：" + dialog.FileName;
-                });
-            }
         }
 
         private void RunSafely(string message, Action action)

@@ -3,7 +3,10 @@
 用户可感知变化按版本归档，遵循新增 / 变更 / 修复 / 移除 / 安全类别。
 历史版本准确发布日期未补造；迁移日为 2026-10-25。
 
-## [未发布]
+## [1.1.1] - 2026-12-25
+
+### 移除
+- 移除主窗口底部状态栏与右下角“保存诊断…”按钮：状态提示与诊断包导出入口一并去掉，内容区相应向下扩展；退出超时、全局快捷键注册失败等需要用户处理的问题改为弹窗提示，其余过程信息仍写入 `host.log`。
 
 ### 变更
 - 构建、测试、打包与启停脚本统一对齐 `vibe-coding-starter` 的 `desktop-dotnet-winforms` 模板：统一 `manager.sh` 命令、`scripts/*.ps1` 布局、`Directory.Build.props` 的 `WindowsTfm` / `BaseTfm` 与发布包命名（`_win-x64-unpack.zip`、`_win-x64-setup.exe`）；项目专属完整 smoke 参数保留在 `sh manager.sh test --native-smoke ...`。

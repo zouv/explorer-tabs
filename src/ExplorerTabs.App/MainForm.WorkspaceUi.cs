@@ -556,7 +556,7 @@ namespace ExplorerTabs.App
             if (!MenuIdle || libraryStore == null) return;
             string? name = AskName("收藏目录", suggestedName); if (name == null) return;
             var copy = library.Copy(); var existing = copy.Favorites.FirstOrDefault(f => FolderTarget.Same(f.Directory, path));
-            if (existing == null) copy.Favorites.Add(new FolderBookmark { Name = name, Directory = path }); else existing.Name = name; CommitLibrary(copy); status.Text = "已收藏：" + name;
+            if (existing == null) copy.Favorites.Add(new FolderBookmark { Name = name, Directory = path }); else existing.Name = name; CommitLibrary(copy);
         }
     }
 }

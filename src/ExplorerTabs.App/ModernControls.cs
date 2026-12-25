@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace ExplorerTabs.App
 {
-    internal enum UiGlyph { NewTab, AddWindow, DetachWindow, Search, Favorites, Session, Settings, Cancel, Minimize, Maximize, Restore, Close, Diagnostics, App, TabBar, Keyboard, Folder }
+    internal enum UiGlyph { NewTab, AddWindow, DetachWindow, Search, Favorites, Session, Settings, Cancel, Minimize, Maximize, Restore, Close, App, TabBar, Keyboard, Folder }
     internal static class HostTheme
     {
         internal static readonly Color Canvas = Color.FromArgb(247, 249, 252);
@@ -72,7 +72,6 @@ namespace ExplorerTabs.App
                         g.DrawLine(pen, 7, 14, 17, 14); break;
                     case UiGlyph.Folder:
                         g.DrawLines(pen, new[] { new Point(3, 7), new Point(3, 18), new Point(21, 18), new Point(21, 8), new Point(12, 8), new Point(10, 6), new Point(3, 6), new Point(3, 7) }); break;
-                    case UiGlyph.Diagnostics: g.DrawLines(pen, new[] { new Point(3, 12), new Point(7, 12), new Point(10, 5), new Point(14, 19), new Point(17, 12), new Point(21, 12) }); break;
                     case UiGlyph.App:
                         using (var bg = new SolidBrush(Accent)) using (var r = Round(new RectangleF(1, 1, 22, 22), 5)) g.FillPath(bg, r);
                         using (var pale = new SolidBrush(Color.FromArgb(169, 202, 255))) g.FillRectangle(pale, 7, 5, 11, 3);

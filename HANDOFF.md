@@ -1,12 +1,12 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-15；无进行中任务。1.1.0 已发布：新增 per-user 安装包，修复收藏 / 标签组别名导航后不跟随目录、崩溃前会话快照保存过慢。当前正式版本 1.1.0；不自动启动真实交互宿主或操作用户 Explorer。
+状态日期：2026-12-25；无进行中任务。1.1.0 已发布：新增 per-user 安装包，修复收藏 / 标签组别名导航后不跟随目录、崩溃前会话快照保存过慢。当前正式版本 1.1.0；不自动启动真实交互宿主或操作用户 Explorer。
 2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译、提交推送并上传到各自最新 Release；explorer-tabs 已完成静默安装 / 卸载验证，其余 4 个待关闭运行中实例后跑一次完整 package 端到端验证。1.0.0 历史发布验证 1224 项断言通过。
 
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（1.1.0）；Release https://github.com/zouv/explorer-tabs/releases/tag/v1.1.0（标签 `v1.1.0` 指向 dc0ab5a，上一正式版 v1.0.0 历史保留）。
 
-最后验证：2026-12-15 完整 `build.ps1 -TreatWarningsAsErrors -NativeSmoke -CrossProcessSmoke -TabUiSmoke -CreationUiSmoke -WorkspaceUiSmoke` 通过 1229 项安全断言（核心 563、原生 63、跨进程 17、标签 UI 40、创建 UI 43、工作区 478、隔离打包 25），构建零警告 / 零错误。首轮原生 smoke 的“最小化 detach 不改变前台”断言受桌面活动窗口影响失败一次，复跑全绿；真实托盘图标、Alt+F4、二次启动前台激活、Ctrl+数字键盘观感与目录导航标签更新待用户查看。1.1.0 发布资产（unpack.zip + setup.exe + SHA256SUMS.txt）远端 digest 与本地 SHA-256 匹配（release b1355009…，setup ea34171f…）。
+最后验证：2026-12-25 完整 `sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke` 通过（核心 563、原生 63、跨进程 17、标签 UI 40、创建 UI 42、工作区 478、隔离打包 9），构建零警告 / 零错误。已移除主窗口底部状态栏与“保存诊断…”按钮，需用户处理的问题（全局快捷键注册失败 / 退出超时等）改为弹窗提示。1.1.0 发布资产（unpack.zip + setup.exe + SHA256SUMS.txt）远端 digest 与本地 SHA-256 匹配（release b1355009…，setup ea34171f…）。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
 - 2026-12-11 Ctrl+数字标记：① 右键标签“标记快捷键”的 1–9 / 0 二级菜单：当前数字、其他标签已用数字（“其他标签”）与“移除标记”是否清楚；② 页签文件夹图标中心的同色数字是否清晰、不挤压标题；③ Ctrl+1–9 / Ctrl+0 是否跳到对应标记，未标记数字是否不跳转；④ 关闭被标记标签后文件夹数字与 Ctrl 定位是否自动消失。

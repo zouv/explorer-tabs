@@ -105,8 +105,6 @@ namespace ExplorerTabs.Tests
                     using (var menu = (ContextMenuStrip)UiCall(form, "CreateAppMenu")!)
                         Check(!menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "设置…").Enabled,
                             "pending creation disables the app-menu settings entry");
-                    string progress = UiField<Label>(form, "status").Text; UiCall(form, "UpdateStatus");
-                    Check(UiField<Label>(form, "status").Text == progress, "monitor status update does not overwrite creation progress");
                     int calls = service.Calls;
                     PumpTask((Task)UiCall(form, "CreateTabAsync", new object?[] { null })!);
                     Check(service.Calls == calls, "UI ignores parallel new-tab requests");

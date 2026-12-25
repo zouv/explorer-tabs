@@ -13,8 +13,7 @@ namespace ExplorerTabs.App
             if (!hotkeyRegistrationActive || !IsHandleCreated) return;
             if (!globalHotkeys.Apply(Handle, chord, out string? error))
             {
-                log.Write("Global hotkey registration failed; chord=" + (chord ?? "") + "; " + error);
-                if (!string.IsNullOrWhiteSpace(chord)) status.Text = "全局快捷键未注册：" + error;
+                ReportError("全局快捷键未注册（" + (chord ?? "") + "）。", new InvalidOperationException(error ?? "未知原因"));
                 return;
             }
             if (!string.IsNullOrWhiteSpace(chord)) log.Write("Global hotkey registered: " + globalHotkeys.Current);
