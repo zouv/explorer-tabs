@@ -60,15 +60,15 @@ namespace ExplorerTabs.App
                             bool matched = SourceWindowMatch.IsExact(source.Handle, automationHandle, browserHandle, viewHandle, viewBelongs);
                             trace?.Invoke($"Creation source candidate; index={i}; automation=0x{automationHandle:X}; browser=0x{browserHandle:X}; view=0x{viewHandle:X}; view-child={viewBelongs}; matched={matched}");
                             if (!matched) continue;
-                            if (!windows.Matches(source)) throw new InvalidOperationException("读取目录时原标签身份改变。");
-                            if (browser.GetBusy()) throw new InvalidOperationException("当前目录仍在导航，请等待完成后再复制标签。");
+                            if (!windows.Matches(source)) throw new InvalidOperationException("读取窗口目录时原标签身份改变。");
+                            if (browser.GetBusy()) throw new InvalidOperationException("当前窗口目录仍在导航，请等待完成后再复制标签。");
                             // IPersistFolder2 supplies the current absolute PIDL even when LocationURL is empty.
                             directory = view?.ReadDirectory();
                             if (directory == null) directory = FolderTarget.FromLocationUrl(browser.GetLocationURL());
                             if (browser.GetBusy() || !windows.Matches(source) ||
                                 !SourceWindowMatch.IsExact(source.Handle, automationHandle, browserHandle, viewHandle,
                                     viewHandle != 0 && IsChild(new IntPtr(source.Handle), new IntPtr(viewHandle))))
-                                throw new InvalidOperationException("读取目录时窗口身份或导航状态改变，请稍后重试。");
+                                throw new InvalidOperationException("读取窗口目录时窗口身份或导航状态改变，请稍后重试。");
                         }
                     }
                     catch (COMException error)
@@ -83,7 +83,7 @@ namespace ExplorerTabs.App
                         return directory;
                     }
                 }
-                throw new InvalidOperationException("Shell 未提供此标签的目录；已记录窗口和 Shell 视图匹配日志，未通过标题猜测。");
+                throw new InvalidOperationException("Shell 未提供此标签的窗口目录；已记录窗口和 Shell 视图匹配日志，未通过标题猜测。");
             }
             finally { Release(shellWindows); }
         }

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <WindowsTfm>net48</WindowsTfm>
     <BaseTfm>net48</BaseTfm>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Product>ExplorerTabs</Product>
     <Description>Tabbed host for Windows File Explorer windows.</Description>
     <LangVersion>latest</LangVersion>

@@ -104,10 +104,10 @@ namespace ExplorerTabs.Tests
                 var restoreApi = new FakeWindows(); var restoreHost = new HostController(restoreApi, new FakeStore()); var restoreService = new WorkspaceService(); var library = new WorkspaceStore { Value = new WorkspaceLibrary { LastSession = SampleWorkspace() } };
                 using (var form = WorkspaceForm(restoreHost, restoreService, directory, library))
                 {
-                    Check(UiField<FlowLayoutPanel>(form, "sessionOffer").Visible && restoreHost.Sessions.Count == 0 && restoreService.Creates == 0, "startup offers saved session without auto-opening any Explorer");
+                    Check(UiField<Control>(form, "sessionOffer").Visible && restoreHost.Sessions.Count == 0 && restoreService.Creates == 0, "startup offers saved session without auto-opening any Explorer");
                     var saved = SampleWorkspace(); saved.ActiveIndex = 0; PumpTask(WorkspaceTask(form, "OpenWorkspaceAsync", saved));
                     Check(restoreService.CreatedPaths.SequenceEqual(saved.Tabs.Select(t => t.Directory)) && restoreHost.Sessions.Select(s => s.CustomTitle).SequenceEqual(saved.Tabs.Select(t => t.Alias)), "explicit restore serializes creation order and preserves aliases");
-                    Check(restoreHost.Active == restoreHost.Sessions[0] && !UiField<FlowLayoutPanel>(form, "sessionOffer").Visible, "restore selects saved active index only after completed creation");
+                    Check(restoreHost.Active == restoreHost.Sessions[0] && !UiField<Control>(form, "sessionOffer").Visible, "restore selects saved active index only after completed creation");
                 }
                 StartupRecoveryOfferTests(directory);
                 var cancelHost = new HostController(new FakeWindows(), new FakeStore()); var cancelService = new WorkspaceService { HoldCreate = true };
@@ -218,10 +218,10 @@ namespace ExplorerTabs.Tests
             {
                 MainType.GetMethod("ConfigureStartupRecovery")!.Invoke(form, new object[] { 9 });
                 UiCall(form, "ShowSessionOffer");
-                var offer = UiField<FlowLayoutPanel>(form, "sessionOffer");
+                var offer = UiField<Control>(form, "sessionOffer");
                 var text = UiField<Label>(form, "sessionOfferText");
                 var restore = UiField<Button>(form, "sessionOfferRestore");
-                Check(offer.Visible && text.Text.Contains("9 个原窗口") && text.Text.Contains(saved.Tabs.Count + " 个目录") && service.Creates == 0,
+                Check(offer.Visible && text.Text.Contains("9 个原窗口") && text.Text.Contains(saved.Tabs.Count + " 个窗口目录") && service.Creates == 0,
                     "all-missing startup distinguishes lost windows from saved directories without creating Explorer");
                 MainType.GetMethod("ConfigureLibrary")!.Invoke(form, new object?[] { null, store.Value });
                 Check(restore.Enabled, "read-only readable session still permits explicit reopening");
@@ -237,17 +237,17 @@ namespace ExplorerTabs.Tests
             {
                 MainType.GetMethod("ConfigureStartupRecovery")!.Invoke(form, new object[] { 9 }); UiCall(form, "ShowSessionOffer");
                 UiField<Button>(form, "sessionOfferDismiss").PerformClick(); UiCall(form, "ShowSessionOffer");
-                Check(!UiField<FlowLayoutPanel>(form, "sessionOffer").Visible && dismissedStore.Saves == 0 && dismissedStore.Value.LastSession != null,
+                Check(!UiField<Control>(form, "sessionOffer").Visible && dismissedStore.Saves == 0 && dismissedStore.Value.LastSession != null,
                     "dismissal survives invitation refresh and never deletes or overwrites saved session");
             }
             foreach (bool hasSnapshot in new[] { false, true })
             using (var form = WorkspaceForm(new HostController(new FakeWindows(), new FakeStore()), new WorkspaceService(), directory,
                 new WorkspaceStore { Value = new WorkspaceLibrary { LastSession = hasSnapshot ? SampleWorkspace() : null } }, new AppSettings { RememberSession = false }))
             {
-                Check(!UiField<FlowLayoutPanel>(form, "sessionOffer").Visible, "remember-session disabled preserves ordinary startup behavior");
+                Check(!UiField<Control>(form, "sessionOffer").Visible, "remember-session disabled preserves ordinary startup behavior");
                 MainType.GetMethod("ConfigureStartupRecovery")!.Invoke(form, new object[] { 9 }); UiCall(form, "ShowSessionOffer");
-                Check(UiField<FlowLayoutPanel>(form, "sessionOffer").Visible && !UiField<Button>(form, "sessionOfferRestore").Visible &&
-                    UiField<Label>(form, "sessionOfferText").Text.Contains(hasSnapshot ? "会话与恢复" : "没有可用"),
+                Check(UiField<Control>(form, "sessionOffer").Visible && !UiField<Button>(form, "sessionOfferRestore").Visible &&
+                    UiField<Label>(form, "sessionOfferText").Text.Contains(hasSnapshot ? "窗口记录与恢复" : "没有可用"),
                     "missing-window notice handles absent snapshots and disabled preference without a misleading reopen button");
             }
             using (var form = WorkspaceForm(new HostController(new FakeWindows(), new FakeStore()), new WorkspaceService(), directory,
@@ -255,7 +255,7 @@ namespace ExplorerTabs.Tests
             {
                 MainType.GetMethod("ConfigureStartupRecovery")!.Invoke(form, new object[] { 9 }); UiCall(form, "ShowSessionOffer");
                 UiCall(form, "ClearSavedSession");
-                Check(!UiField<FlowLayoutPanel>(form, "sessionOffer").Visible && UiField<SavedWorkspace?>(form, "offeredSession") == null,
+                Check(!UiField<Control>(form, "sessionOffer").Visible && UiField<SavedWorkspace?>(form, "offeredSession") == null,
                     "clearing saved session hides invitation and drops its deleted snapshot");
                 UiCall(form, "ShowSessionOffer");
                 Check(!UiField<Button>(form, "sessionOfferRestore").Visible && UiField<Label>(form, "sessionOfferText").Text.Contains("没有可用"),
@@ -267,9 +267,13 @@ namespace ExplorerTabs.Tests
             {
                 MainType.GetMethod("ConfigureStartupRecovery")!.Invoke(form, new object[] { 100 }); UiCall(form, "ShowSessionOffer");
                 form.Scale(new SizeF(scale, scale)); form.ClientSize = new Size((int)(736 * scale), (int)(516 * scale)); form.PerformLayout();
-                var offer = UiField<FlowLayoutPanel>(form, "sessionOffer"); UiCall(form, "LayoutSessionOffer"); offer.PerformLayout(); form.PerformLayout();
-                Check(offer.Controls.Cast<Control>().Where(c => c.Visible).All(c => c.Left >= 0 && c.Right <= offer.ClientSize.Width && c.Bottom <= offer.ClientSize.Height),
+                var offer = UiField<Control>(form, "sessionOffer"); UiCall(form, "LayoutSessionOffer"); offer.PerformLayout(); form.PerformLayout();
+                var visible = offer.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+                Check(visible.All(c => c.Left >= 0 && c.Right <= offer.ClientSize.Width && c.Bottom <= offer.ClientSize.Height),
                     "startup invitation text and buttons fit minimum width at scale " + scale);
+                int center = visible[0].Top + visible[0].Height / 2;
+                Check(visible.All(c => Math.Abs(c.Top + c.Height / 2 - center) <= 1) && offer.Height <= (int)(42 * scale),
+                    "startup invitation stays on one compact row at scale " + scale);
             }
         }
         private static void MenuLifetimeTests(string directory)
@@ -500,7 +504,7 @@ namespace ExplorerTabs.Tests
                 using (var menu = (ContextMenuStrip)UiCall(form, "CreateLibraryMenu")!)
                 {
                     var items = menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToArray();
-                    Check(items.Take(3).SequenceEqual(new[] { "收藏当前目录…", "收藏其他目录…", "保存当前标签组…" }),
+                    Check(items.Take(3).SequenceEqual(new[] { "收藏当前窗口目录…", "收藏其他窗口目录…", "保存当前标签组…" }),
                         "favorites menu renames its save commands");
                     Check(items.Last() == "管理收藏与标签组…" && menu.Items[menu.Items.Count - 2] is ToolStripSeparator,
                         "favorites management entry stays at the bottom in its own group");
@@ -611,7 +615,7 @@ namespace ExplorerTabs.Tests
                 Check(!manager.ShowIcon && manager.Padding.All == 1 && HasWindowRegion(manager),
                     "favorites manager reuses the borderless rounded dialog chrome and 1px border ring");
                 var pages = manager.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<TabControl>().Single();
-                Check(pages.TabPages.Cast<TabPage>().Select(p => p.Text).SequenceEqual(new[] { "收藏目录", "标签组" }),
+                Check(pages.TabPages.Cast<TabPage>().Select(p => p.Text).SequenceEqual(new[] { "收藏窗口目录", "标签组" }),
                     "favorites manager separates folder management and group management");
                 var favoritesView = UiField<ListView>(manager, "favorites"); var groupsView = UiField<ListView>(manager, "groups");
                 Check(favoritesView.Items.Count == 2 && groupsView.Items.Count == 1 && favoritesView.Items[0].Text == "资料" && groupsView.Items[0].SubItems[1].Text == "2 个标签",
@@ -737,7 +741,7 @@ namespace ExplorerTabs.Tests
             System.IO.Directory.CreateDirectory(promptDirectory);
             try
             {
-                using (var input = (Form)Activator.CreateInstance(inputType, "收藏目录", "")!)
+                using (var input = (Form)Activator.CreateInstance(inputType, "收藏窗口目录", "")!)
                 {
                     MakeHidden(input);
                     UiField<TextBox>(input, "path").Text = promptDirectory + Path.DirectorySeparatorChar;
@@ -745,7 +749,7 @@ namespace ExplorerTabs.Tests
                     Check(input.DialogResult == DialogResult.OK && (string)inputType.GetProperty("Directory")!.GetValue(input)! == promptDirectory,
                         "directory prompt accepts a manually typed path and normalizes it");
                 }
-                using (var input = (Form)Activator.CreateInstance(inputType, "收藏目录", "")!)
+                using (var input = (Form)Activator.CreateInstance(inputType, "收藏窗口目录", "")!)
                 {
                     MakeHidden(input);
                     UiField<TextBox>(input, "path").Text = Path.Combine(promptDirectory, "missing");
@@ -756,7 +760,7 @@ namespace ExplorerTabs.Tests
                 var choiceType = Assembly.Load("ExplorerTabs").GetType("ExplorerTabs.App.TabDirectoryChoice", true)!;
                 var choices = Array.CreateInstance(choiceType, 1);
                 choices.SetValue(Activator.CreateInstance(choiceType, "当前标签", promptDirectory), 0);
-                using (var input = (Form)Activator.CreateInstance(inputType, "添加目录", "", choices)!)
+                using (var input = (Form)Activator.CreateInstance(inputType, "添加窗口目录", "", choices)!)
                 {
                     MakeHidden(input);
                     var combo = UiField<ComboBox>(input, "tabChoices");

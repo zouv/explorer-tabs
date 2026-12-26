@@ -201,7 +201,7 @@ namespace ExplorerTabs.Core
         {
             if (cancellation.IsCancellationRequested) return Task.FromCanceled<string>(cancellation);
             if (Interlocked.CompareExchange(ref reading, 1, 0) != 0)
-                return Task.FromException<string>(new InvalidOperationException("上一次目录读取尚未结束，请稍后重试。"));
+                return Task.FromException<string>(new InvalidOperationException("上一次窗口目录读取尚未结束，请稍后重试。"));
             var copy = new WindowIdentity { Handle = identity.Handle, ProcessId = identity.ProcessId, ThreadId = identity.ThreadId,
                 ProcessStartedUtcTicks = identity.ProcessStartedUtcTicks, ImagePath = identity.ImagePath, ClassName = identity.ClassName, Title = identity.Title };
             var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -214,9 +214,9 @@ namespace ExplorerTabs.Core
                     string path;
                     using (var backend = factory())
                     {
-                        if (!backend.Matches(copy)) throw new InvalidOperationException("目录读取目标已变化。");
+                        if (!backend.Matches(copy)) throw new InvalidOperationException("窗口目录读取目标已变化。");
                         path = FolderTarget.Normalize(backend.ReadDirectory(copy));
-                        if (!backend.Matches(copy)) throw new InvalidOperationException("目录读取后目标已变化。");
+                        if (!backend.Matches(copy)) throw new InvalidOperationException("窗口目录读取后目标已变化。");
                     }
                     cancellation.ThrowIfCancellationRequested(); result.TrySetResult(path);
                 }

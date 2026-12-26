@@ -178,8 +178,8 @@ namespace ExplorerTabs.App
             tabs.ShowPendingCreation(requestId, insertAfter);
             // Switch the content area immediately; the old Explorer stays intact but hidden until
             // creation succeeds, fails or the user explicitly selects another tab.
-            pendingView.Begin(source == null ? "正在打开新的 Explorer 窗口…" : "正在复制此标签的目录…",
-                source == null ? "Explorer 正在准备目录，完成后会自动切换。" : "完成前可点击其他标签或取消。");
+            pendingView.Begin(source == null ? "正在打开新的 Explorer 窗口…" : "正在复制此标签的窗口目录…",
+                source == null ? "Explorer 正在准备窗口目录，完成后会自动切换。" : "完成前可点击其他标签或取消。");
             try { controller.SetActiveVisible(false); }
             catch (Exception error) { log.Write("Pending view could not hide the active window", error); }
             RefreshTabs();
@@ -511,7 +511,7 @@ namespace ExplorerTabs.App
                         exitByClosingSessions = false;
                         exitPreparing = false;
                         RefreshTabs();
-                        ReportError("仍有会话窗口未关闭，已取消退出。", new InvalidOperationException("请关闭阻挡的对话框后重试。"));
+                        ReportError("仍有标签窗口未关闭，已取消退出。", new InvalidOperationException("请关闭阻挡的对话框后重试。"));
                         log.Write("Exit by closing session windows timed out; host kept open.");
                     }
                 }
@@ -572,18 +572,18 @@ namespace ExplorerTabs.App
             ShowShortcut(close, ShortcutChord(HostCommand.CloseTab));
             var duplicate = menu.Items.Add("复制标签", null, (_, __) => QueueCreateFromMenu(session));
             duplicate.Enabled = CanUseTab(session) && controller.Sessions.Count < 100;
-            duplicate.ToolTipText = "在此标签右侧打开当前目录的新标签，不复制文件。";
+            duplicate.ToolTipText = "在此标签右侧打开当前窗口目录的新标签，不复制文件。";
             ShowShortcut(duplicate, ShortcutChord(HostCommand.DuplicateTab));
             var createRight = menu.Items.Add("在右侧新建", null, (_, __) => QueueCreateAtRightFromMenu(session));
             createRight.Enabled = CanUseTab(session) && controller.Sessions.Count < 100;
-            createRight.ToolTipText = "在此标签右侧打开新标签，使用设置中的默认目录。";
+            createRight.ToolTipText = "在此标签右侧打开新标签，使用设置中的默认窗口目录。";
             menu.Items.Add(new ToolStripSeparator());
-            var favorite = menu.Items.Add("收藏此目录…", null, (_, __) => QueueUi(() => AddFavoriteAsync(session)));
+            var favorite = menu.Items.Add("收藏此窗口目录…", null, (_, __) => QueueUi(() => AddFavoriteAsync(session)));
             favorite.Enabled = CanUseTab(session) && CanReadDirectory(session) && libraryStore != null;
-            favorite.ToolTipText = "为此标签的目录命名并保存到收藏。";
+            favorite.ToolTipText = "为此标签的窗口目录命名并保存到收藏。";
             var rename = menu.Items.Add("重命名标签…", null, (_, __) => QueueMenuAction(() => RenameTab(session)));
             rename.Enabled = CanUseTab(session);
-            rename.ToolTipText = "只修改标签名称，不修改目录或文件名称。";
+            rename.ToolTipText = "只修改标签名称，不修改窗口目录或文件名称。";
             ShowShortcut(rename, ShortcutChord(HostCommand.RenameTab));
             var reset = menu.Items.Add("恢复默认名称", null, (_, __) =>
                 QueueMenuAction(() => RunSafely("恢复标签名称失败", () => { if (!CanUseTab(session)) return; controller.ResetTabTitle(session); MarkWorkspaceChanged(); RefreshTabs(); })));
@@ -623,7 +623,7 @@ namespace ExplorerTabs.App
             menu.Items.Add(new ToolStripSeparator());
             var detach = menu.Items.Add("分离此标签", null, (_, __) => QueueMenuAction(() => Detach(session)));
             detach.Enabled = CanDetachTabs && controller.Sessions.Contains(session);
-            detach.ToolTipText = "将此标签恢复为独立 Explorer 窗口，目录保持打开。";
+            detach.ToolTipText = "将此标签恢复为独立 Explorer 窗口，窗口目录保持打开。";
             var others = menu.Items.Add("分离其他标签", null, (_, __) => QueueMenuAction(() => DetachTabs(session, TabDetachScope.Others)));
             var toRight = menu.Items.Add("分离右侧标签", null, (_, __) => QueueMenuAction(() => DetachTabs(session, TabDetachScope.ToRight)));
             others.Enabled = CanDetachTabs && controller.Sessions.Contains(session) && TabManagementPolicy.Select(controller.Sessions, session, TabDetachScope.Others).Count > 0;

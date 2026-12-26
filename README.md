@@ -68,21 +68,21 @@
 
 ### 新建与导航
 
-- **多种新建方式**：新建标签、<kbd>Ctrl</kbd>+<kbd>T</kbd>、复制当前目录，或在标签右侧新建。
+- **多种新建方式**：新建标签、<kbd>Ctrl</kbd>+<kbd>T</kbd>、复制当前窗口目录，或在标签右侧新建。
 - **加入已有窗口**：从“加入窗口”菜单选择已有 Explorer 窗口加入，也可一次加入全部窗口；程序不会自动捕获任何窗口。
-- **重新打开最近关闭**：恢复最近关闭的标签目录（含“此电脑”）。
+- **重新打开最近关闭**：恢复最近关闭的标签窗口目录（含“此电脑”）。
 
 ### 工作空间
 
-- **会话保存与恢复**：自动保存会话，支持显式追加恢复；恢复过程显示进度、重试原因与结果摘要。
-- **收藏目录与标签组**：收藏常用目录、保存标签组，直接点击打开，编辑集中到管理界面。
+- **窗口记录保存与恢复**：自动保存窗口记录，支持显式追加恢复；恢复过程显示进度、重试原因与结果摘要。
+- **收藏窗口目录与标签组**：收藏常用窗口目录、保存标签组，直接点击打开，编辑集中到管理界面。
 - **标签搜索与命令面板**：快速跳转到已打开的标签或执行命令。
 
 ### 界面与窗口
 
 - **浏览器式界面**：无独立标题栏，标签与最小化 / 最大化 / 关闭同栏；工具栏空白处可拖动窗口。
 - **窗口记忆**：正常退出后保留最后普通尺寸与最大化状态；最小化或隐藏不会覆盖保存尺寸。
-- **设置与目录预设**：左导航设置面板；新建标签默认目录支持用户目录、此电脑、文档、下载与自定义选择。
+- **设置与目录预设**：左导航设置面板；新建标签默认窗口目录支持用户目录、此电脑、文档、下载与自定义选择。
 
 ### 快捷键与托盘
 
@@ -143,12 +143,12 @@
 | <kbd>Ctrl</kbd>+<kbd>T</kbd> | 新建标签 |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd> | 关闭当前标签的 Explorer（非分离） |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | 标签搜索 / 命令面板 |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | 重新打开最近关闭的标签目录（含“此电脑”） |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | 复制当前标签目录 |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | 重新打开最近关闭的标签窗口目录（含“此电脑”） |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | 复制当前标签窗口目录 |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | 下一 / 上一标签 |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>8</kbd> / <kbd>Ctrl</kbd>+<kbd>9</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | 第 N 个 / 第 9 个 / 最后一个标签 |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> | 重命名当前标签（<kbd>F2</kbd> 保留给 Explorer） |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | 保存当前会话 |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | 保存当前窗口记录 |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | 设置 |
 
 全部快捷键可在 **设置 → 快捷键** 中重绑或留空禁用；重复组合不能保存。全局快捷键默认停用，同页可启用并选择是否切后台隐藏到托盘。
@@ -162,11 +162,11 @@
 ├── host.log          运行日志（可能包含目录路径）
 ├── recovery.json     窗口恢复日志
 ├── settings.json     设置与快捷键
-└── workspace.json    会话、收藏与标签组
+└── workspace.json    窗口记录、收藏与标签组
 ```
 
 - **不要删除仍有未恢复窗口的 `recovery.json`。**
-- 不自动迁移或覆盖旧版设置、会话、收藏、标签组与恢复数据。
+- 不自动迁移或覆盖旧版设置、窗口记录、收藏、标签组与恢复数据。
 - 新旧版本共用 `Local\ExplorerTabHost.<用户>` 互斥标识，不能同时接管窗口。
 - 分享日志或 `--diagnose` 输出前，请先检查其中的目录路径等敏感信息。
 
@@ -243,7 +243,7 @@ sh manager.sh package
 
 ```text
 src/ExplorerTabs.App/     WinForms 界面、窗口外壳、Shell COM 后端
-src/ExplorerTabs.Core/    生命周期、恢复、会话库、策略与 Win32 封装
+src/ExplorerTabs.Core/    生命周期、恢复、窗口记录库、策略与 Win32 封装
 tests/ExplorerTabs.Tests/ 独立测试 runner、fake Shell、隐藏 UI 与原生 stub
 scripts/                  构建、测试、启停、打包与隔离打包检查脚本
 installer/                Inno Setup per-user 安装脚本

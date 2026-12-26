@@ -550,7 +550,7 @@ namespace ExplorerTabs.App
 
         internal void PublishMove(TabMove move) => MoveRequested?.Invoke(move.Session, move.Index);
         internal static string TooltipFor(WindowSession session, string? directory) =>
-            session.DisplayTitle + "\nExplorer：" + session.Title + "\n目录：" +
+            session.DisplayTitle + "\nExplorer：" + session.Title + "\n窗口目录：" +
             (string.IsNullOrWhiteSpace(directory) ? "未缓存" : FolderTarget.Display(directory!)) +
             (session.MarkSlot >= 0 ? "\n标记编号：" + session.MarkSlot : "");
         internal void RefreshTip(TabButton button) =>

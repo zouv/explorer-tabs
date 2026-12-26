@@ -17,7 +17,7 @@ namespace ExplorerTabs.App
         private readonly ThemedCheckBox wrap = new ThemedCheckBox("多行标签栏");
         private readonly NumericUpDown maximumRows = new NumericUpDown
         { Minimum = 2, Maximum = 8, Width = 80, BorderStyle = BorderStyle.None, TextAlign = HorizontalAlignment.Center };
-        private readonly ThemedCheckBox remember = new ThemedCheckBox("自动保存会话");
+        private readonly ThemedCheckBox remember = new ThemedCheckBox("自动保存窗口记录");
         private readonly TextBox directory = new TextBox { MaxLength = 4096, BorderStyle = BorderStyle.None };
         private readonly TextBox globalHotkey = new TextBox
         { ReadOnly = true, BorderStyle = BorderStyle.None, ShortcutsEnabled = false, Cursor = Cursors.Hand };
@@ -115,7 +115,7 @@ namespace ExplorerTabs.App
             Row(general, remember, 30);
             Row(general, Hint("启动时提供恢复入口，不会自动重开窗口。", CheckTextIndent), 22);
             Gap(general, 14);
-            Row(general, SectionHeader("新建标签目录"), 32);
+            Row(general, SectionHeader("新建标签窗口目录"), 32);
             Row(general, presetRow, 36);
             var pathRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White };
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -230,7 +230,7 @@ namespace ExplorerTabs.App
         }
         private void BrowseDirectory()
         {
-            using (var picker = new FolderBrowserDialog { Description = "选择新建标签默认目录", ShowNewFolderButton = false })
+            using (var picker = new FolderBrowserDialog { Description = "选择新建标签默认窗口目录", ShowNewFolderButton = false })
                 if (picker.ShowDialog(this) == DialogResult.OK) directory.Text = picker.SelectedPath;
         }
         private static string DownloadsPath()

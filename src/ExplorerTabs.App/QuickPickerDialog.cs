@@ -29,8 +29,8 @@ namespace ExplorerTabs.App
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 16, 16, 10), ColumnCount = 1, RowCount = 3, BackColor = BackColor };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
             layout.Controls.Add(query, 0, 0); layout.Controls.Add(results, 0, 1); layout.Controls.Add(count, 0, 2); Controls.Add(layout);
-            query.AccessibleName = "输入标签名或目录关键字"; results.AccessibleName = "匹配列表";
-            query.HandleCreated += (_, __) => SetCue(query.Handle, "输入标签名或目录关键字…");
+            query.AccessibleName = "输入标签名或窗口目录关键字"; results.AccessibleName = "匹配列表";
+            query.HandleCreated += (_, __) => SetCue(query.Handle, "输入标签名或窗口目录关键字…");
             query.TextChanged += (_, __) => Filter(); query.KeyDown += QueryKey;
             results.DoubleClick += (_, __) => AcceptSelection();
             results.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { AcceptSelection(); e.SuppressKeyPress = true; } };

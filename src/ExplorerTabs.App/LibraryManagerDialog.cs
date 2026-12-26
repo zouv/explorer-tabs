@@ -25,8 +25,8 @@ namespace ExplorerTabs.App
         private readonly ActionButton openGroup = new ActionButton("追加打开", true) { Width = 112, Height = 30 };
         private readonly ActionButton renameGroup = new ActionButton("重命名…") { Width = 92, Height = 30 };
         private readonly ActionButton removeGroup = new ActionButton("删除标签组") { Width = 112, Height = 30 };
-        private readonly ActionButton addGroupTab = new ActionButton("添加目录…") { Width = 96, Height = 30 };
-        private readonly ActionButton editGroupTab = new ActionButton("编辑目录…") { Width = 92, Height = 30 };
+        private readonly ActionButton addGroupTab = new ActionButton("添加窗口目录…") { Width = 122, Height = 30 };
+        private readonly ActionButton editGroupTab = new ActionButton("编辑窗口目录…") { Width = 122, Height = 30 };
         private readonly ActionButton renameGroupTab = new ActionButton("重命名…") { Width = 80, Height = 30 };
         private readonly ActionButton save = new ActionButton("保存", true) { Width = 90, Height = 30 };
         private readonly ActionButton cancel = new ActionButton("取消") { DialogResult = DialogResult.Cancel, Width = 90, Height = 30 };
@@ -73,17 +73,17 @@ namespace ExplorerTabs.App
 
         private TabPage BuildFavoritesPage()
         {
-            var page = new TabPage("收藏目录") { Padding = new Padding(12, 10, 12, 10), BackColor = Color.White };
-            ConfigureList(favorites, "收藏目录");
+            var page = new TabPage("收藏窗口目录") { Padding = new Padding(12, 10, 12, 10), BackColor = Color.White };
+            ConfigureList(favorites, "收藏窗口目录");
             favorites.Columns.Add("名称", 220);
-            favorites.Columns.Add("目录", 520);
+            favorites.Columns.Add("窗口目录", 520);
             favorites.DoubleClick += (_, __) => OpenSelectedFavorite();
             favorites.SelectedIndexChanged += (_, __) => UpdateFavoriteButtons();
             EnableReorder(favorites, MoveFavorite);
             openFavorite.Click += (_, __) => OpenSelectedFavorite();
             renameFavorite.Click += (_, __) => RenameSelectedFavorite();
             removeFavorite.Click += (_, __) => RemoveSelectedFavorite();
-            var add = new ActionButton("收藏目录…") { Width = 108, Height = 30 };
+            var add = new ActionButton("收藏窗口目录…") { Width = 132, Height = 30 };
             add.Click += (_, __) => AddFavorite();
             var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.White };
             actions.Controls.AddRange(new Control[] { openFavorite, renameFavorite, removeFavorite, add });
@@ -110,7 +110,7 @@ namespace ExplorerTabs.App
             removeGroup.Click += (_, __) => RemoveSelectedGroup();
             ConfigureList(groupTabs, "标签组内容");
             groupTabs.Columns.Add("别名", 120);
-            groupTabs.Columns.Add("目录", 366);
+            groupTabs.Columns.Add("窗口目录", 366);
             groupTabs.Columns.Add("", 36);
             groupTabs.OwnerDraw = true;
             groupTabs.DrawColumnHeader += (_, e) => e.DrawDefault = true;
@@ -137,7 +137,7 @@ namespace ExplorerTabs.App
             var note = new Label
             {
                 Dock = DockStyle.Top, Height = 26, ForeColor = Color.FromArgb(91, 104, 123),
-                Text = "左侧选择标签组并拖动排序；右侧可添加 / 编辑目录、重命名别名，拖动调整顺序，行尾 × 删除组内标签。双击组名追加打开。"
+                Text = "左侧选择标签组并拖动排序；右侧可添加 / 编辑窗口目录、重命名别名，拖动调整顺序，行尾 × 删除组内标签。双击组名追加打开。"
             };
             page.Controls.Add(body); page.Controls.Add(note);
             return page;
@@ -270,7 +270,7 @@ namespace ExplorerTabs.App
         {
             var favorite = SelectedFavorite();
             if (favorite == null) return;
-            string? name = AskName("重命名收藏目录", favorite.Name);
+            string? name = AskName("重命名收藏窗口目录", favorite.Name);
             if (name == null) return;
             favorite.Name = name; MarkDirty(); RefreshFavorites(favorite.Id);
         }
@@ -284,11 +284,11 @@ namespace ExplorerTabs.App
 
         private void AddFavorite()
         {
-            if (library.Favorites.Count >= 100) { status.Text = "最多收藏 100 个目录。"; return; }
-            string? path = PickDirectory("收藏目录", "", openTabs);
+            if (library.Favorites.Count >= 100) { status.Text = "最多收藏 100 个窗口目录。"; return; }
+            string? path = PickDirectory("收藏窗口目录", "", openTabs);
             if (path == null) return;
             if (library.Favorites.Any(f => FolderTarget.Same(f.Directory, path)))
-            { status.Text = "该目录已在收藏中。"; return; }
+            { status.Text = "该窗口目录已在收藏中。"; return; }
             string? name = AskName("收藏名称", SuggestedName(path));
             if (name == null) return;
             var favorite = new FolderBookmark { Name = name, Directory = path };
@@ -331,9 +331,9 @@ namespace ExplorerTabs.App
             var group = SelectedGroup();
             if (group == null) return;
             if (group.Tabs.Count >= 100) { status.Text = "每个标签组最多 100 个标签。"; return; }
-            string? path = PickDirectory("添加目录", "", openTabs);
+            string? path = PickDirectory("添加窗口目录", "", openTabs);
             if (path == null) return;
-            if (group.Tabs.Any(t => FolderTarget.Same(t.Directory, path))) { status.Text = "该目录已在标签组中。"; return; }
+            if (group.Tabs.Any(t => FolderTarget.Same(t.Directory, path))) { status.Text = "该窗口目录已在标签组中。"; return; }
             string? alias = AskName("标签别名", SuggestedName(path));
             if (alias == null) return;
             var added = new WorkspaceTab { Directory = path, Alias = alias };
@@ -345,9 +345,9 @@ namespace ExplorerTabs.App
             var group = SelectedGroup();
             var tab = SelectedGroupTab();
             if (group == null || tab == null) return;
-            string? path = PickDirectory("编辑目录", tab.Directory, openTabs);
+            string? path = PickDirectory("编辑窗口目录", tab.Directory, openTabs);
             if (path == null) return;
-            if (group.Tabs.Any(t => !ReferenceEquals(t, tab) && FolderTarget.Same(t.Directory, path))) { status.Text = "该目录已在标签组中。"; return; }
+            if (group.Tabs.Any(t => !ReferenceEquals(t, tab) && FolderTarget.Same(t.Directory, path))) { status.Text = "该窗口目录已在标签组中。"; return; }
             tab.Directory = path; MarkDirty(); RefreshGroupTabs(tab);
         }
 

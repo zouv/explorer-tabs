@@ -767,8 +767,8 @@ namespace ExplorerTabs.Tests
             var detailsMethod = type.GetMethod("StartupRecoveryDetails", BindingFlags.NonPublic | BindingFlags.Static)!;
             var missing = new RecoveryReport(); missing.Missing.Add("Test identity");
             string details = (string)detailsMethod.Invoke(null, new object[] { missing })!;
-            Check(details.Contains("身份不匹配") && details.Contains("显式重新打开已保存的目录") &&
-                details.Contains("目录快照不等于原窗口状态") && !details.Contains("强杀"),
+            Check(details.Contains("身份不匹配") && details.Contains("显式重新打开已保存的窗口目录") &&
+                details.Contains("窗口目录快照不等于原窗口状态") && !details.Contains("强杀"),
                 "startup result wording distinguishes identity invalidation from saved directories without kill attribution");
         }
 
@@ -814,13 +814,13 @@ namespace ExplorerTabs.Tests
                 Refresh(); form.Width = form.MinimumSize.Width; MakeHidden(form);
                 var tipMethod = stripType.GetMethod("TooltipFor", BindingFlags.Static | BindingFlags.NonPublic)!;
                 var plainTip = (string)tipMethod.Invoke(null, new object?[] { first, null })!;
-                Check(plainTip.Contains("目录：未缓存") && !plainTip.Contains("拖动排序"),
+                Check(plainTip.Contains("窗口目录：未缓存") && !plainTip.Contains("拖动排序"),
                     "tab tooltip shows the cached-directory line and no drag-sort instructions");
                 var cache = (Dictionary<WindowSession, string>)type.GetField("directoryCache", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
                 cache[first] = @"D:\Cached";
                 Refresh();
                 var tips = (ToolTip)stripType.GetField("tips", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(strip)!;
-                Check(tips.GetToolTip(ButtonFor(first)).Contains(@"目录：D:\Cached"),
+                Check(tips.GetToolTip(ButtonFor(first)).Contains(@"窗口目录：D:\Cached"),
                     "tab tooltip reads the cached Explorer directory");
                 host.Activate(second, Bounds); Refresh();
                 host.SetMark(first, 2); Refresh();

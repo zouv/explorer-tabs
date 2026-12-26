@@ -191,7 +191,7 @@ namespace ExplorerTabs.App
         private readonly ActionButton actionButton = new ActionButton("停止") { Width = 96, Height = 30, Visible = false };
         private Action? action;
         private string title = "正在打开新的 Explorer 窗口…";
-        private string hint = "Explorer 正在准备目录，完成后会自动切换。";
+        private string hint = "Explorer 正在准备窗口目录，完成后会自动切换。";
         private float angle;
         public PendingCreationPanel()
         {

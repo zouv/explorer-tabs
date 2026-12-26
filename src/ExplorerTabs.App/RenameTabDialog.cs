@@ -11,7 +11,7 @@ namespace ExplorerTabs.App
         private readonly Label error = new Label { Dock = DockStyle.Fill, AutoSize = true, ForeColor = Color.Firebrick };
         public string TabTitle => name.Text;
         public RenameTabDialog(string current)
-            : this(current, "重命名标签（不修改目录或 Explorer 标题）") { }
+            : this(current, "重命名标签（不修改窗口目录或 Explorer 标题）") { }
         public RenameTabDialog(string current, string title)
         {
             Text = title;
@@ -25,7 +25,7 @@ namespace ExplorerTabs.App
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-            layout.Controls.Add(new Label { Text = "名称随保存的会话 / 标签组保留，最多 120 个字符。", Dock = DockStyle.Fill, ForeColor = Color.FromArgb(91, 104, 123) }, 0, 0);
+            layout.Controls.Add(new Label { Text = "名称随保存的窗口记录 / 标签组保留，最多 120 个字符。", Dock = DockStyle.Fill, ForeColor = Color.FromArgb(91, 104, 123) }, 0, 0);
             layout.Controls.Add(name, 0, 1); layout.Controls.Add(error, 0, 2);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.White };
             var cancel = new ActionButton("取消") { DialogResult = DialogResult.Cancel, Width = 90, Height = 30 };

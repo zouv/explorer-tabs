@@ -48,7 +48,7 @@ namespace ExplorerTabs.Core
                 case HostCommand.NextTab: return "下一个标签"; case HostCommand.PreviousTab: return "上一个标签";
                 case HostCommand.NextPage: return "下一个标签（备用）"; case HostCommand.PreviousPage: return "上一个标签（备用）";
                 case HostCommand.Settings: return "设置…"; case HostCommand.RenameTab: return "重命名标签…";
-                case HostCommand.SaveSession: return "保存当前会话"; case HostCommand.LastTab: return "跳到标记 0";
+                case HostCommand.SaveSession: return "保存当前窗口记录"; case HostCommand.LastTab: return "跳到标记 0";
                 default: return "跳到标记 " + ((int)c - (int)HostCommand.Tab1 + 1);
             }
         }

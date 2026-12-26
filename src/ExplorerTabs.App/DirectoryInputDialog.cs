@@ -26,7 +26,7 @@ namespace ExplorerTabs.App
         private readonly ComboBox tabChoices = new ComboBox
         {
             Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
-            AccessibleName = "从当前标签选择目录", MaxDropDownItems = 12, DropDownWidth = 520
+            AccessibleName = "从当前标签选择窗口目录", MaxDropDownItems = 12, DropDownWidth = 520
         };
         public string Directory { get; private set; } = "";
 
@@ -58,7 +58,7 @@ namespace ExplorerTabs.App
             int row = 0;
             layout.Controls.Add(new Label
             {
-                Text = "输入完整目录路径，或点击“浏览…”选择文件夹；支持本地盘符与 UNC 路径。",
+                Text = "输入完整窗口目录路径，或点击“浏览…”选择文件夹；支持本地盘符与 UNC 路径。",
                 Dock = DockStyle.Fill, ForeColor = Color.FromArgb(91, 104, 123)
             }, 0, row++);
 
@@ -84,9 +84,9 @@ namespace ExplorerTabs.App
             var inputRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.White };
             inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
-            path.AccessibleName = "目录路径";
+            path.AccessibleName = "窗口目录路径";
             var browse = new ActionButton("浏览…") { Width = 84, Height = 30, Dock = DockStyle.Right, Margin = new Padding(8, 1, 0, 1) };
-            browse.AccessibleName = "浏览目录";
+            browse.AccessibleName = "浏览窗口目录";
             browse.Click += (_, __) => Browse();
             inputRow.Controls.Add(path, 0, 0); inputRow.Controls.Add(browse, 1, 0);
             layout.Controls.Add(inputRow, 0, row++);
@@ -122,7 +122,7 @@ namespace ExplorerTabs.App
             {
                 string normalized = FolderTarget.Normalize(path.Text);
                 if (!FolderTarget.IsThisPc(normalized) && !System.IO.Directory.Exists(normalized))
-                    throw new ArgumentException("目录不存在或无法访问，请检查路径。");
+                    throw new ArgumentException("窗口目录不存在或无法访问，请检查路径。");
                 Directory = normalized;
                 DialogResult = DialogResult.OK;
             }

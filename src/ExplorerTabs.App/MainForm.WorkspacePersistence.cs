@@ -15,10 +15,10 @@ namespace ExplorerTabs.App
             if (DirectoryReader != null)
             {
                 for (int wait = 0; DirectoryReader.IsReading && wait < 20; wait++) await Task.Delay(25, token);
-                if (DirectoryReader.IsReading) throw new InvalidOperationException("目录读取仍在执行，请稍后重试。");
+                if (DirectoryReader.IsReading) throw new InvalidOperationException("窗口目录读取仍在执行，请稍后重试。");
             }
             if (DirectoryReader != null) path = await DirectoryReader.ReadDirectoryAsync(session.Identity, token);
-            else if (!directoryCache.TryGetValue(session, out path!)) throw new InvalidOperationException("目录读取服务不可用。");
+            else if (!directoryCache.TryGetValue(session, out path!)) throw new InvalidOperationException("窗口目录读取服务不可用。");
             token.ThrowIfCancellationRequested();
             if (!controller.Sessions.Contains(session) || session.State != SessionState.Attached) throw new InvalidOperationException("源标签已失效。");
             path = FolderTarget.Normalize(path); directoryCache[session] = path; return path;
@@ -26,7 +26,7 @@ namespace ExplorerTabs.App
         private async Task<SavedWorkspace?> CaptureWorkspaceAsync(CancellationToken token)
         {
             var sessions = controller.Sessions.Where(s => s.State == SessionState.Attached && s.CloseRequestedUtc == null).ToArray();
-            if (sessions.Length != controller.Sessions.Count || closeReading.Count > 0) throw new InvalidOperationException("标签正在关闭或需要恢复，旧会话保留。");
+            if (sessions.Length != controller.Sessions.Count || closeReading.Count > 0) throw new InvalidOperationException("标签正在关闭或需要恢复，旧窗口记录保留。");
             var aliases = sessions.Select(s => s.CustomTitle).ToArray();
             var active = controller.Active; var saved = new SavedWorkspace(); var failures = new List<string>();
             foreach (var session in sessions)
@@ -47,13 +47,13 @@ namespace ExplorerTabs.App
             }
             token.ThrowIfCancellationRequested();
             if (!controller.Sessions.SequenceEqual(sessions) || controller.Active != active || sessions.Where((s, i) => s.State != SessionState.Attached || s.CloseRequestedUtc != null || s.CustomTitle != aliases[i]).Any())
-                throw new InvalidOperationException("读取期间标签已变化，旧会话保留，请重试。");
+                throw new InvalidOperationException("读取期间标签已变化，旧窗口记录保留，请重试。");
             if (failures.Count > 0)
             {
                 log.Write("Workspace capture incomplete; prior file retained: " + string.Join(" | ", failures));
-                throw new InvalidOperationException("部分标签目录无法读取，未覆盖旧会话 / 标签组。除“此电脑”外的虚拟目录暂不支持（详见日志）。");
+                throw new InvalidOperationException("部分标签窗口目录无法读取，未覆盖旧窗口记录 / 标签组。除“此电脑”外的虚拟目录暂不支持（详见日志）。");
             }
-            if (sessions.Length > 0 && saved.Tabs.Count == 0) throw new InvalidOperationException("没有可保存的目录，旧会话保留。除“此电脑”外的虚拟目录暂不支持。");
+            if (sessions.Length > 0 && saved.Tabs.Count == 0) throw new InvalidOperationException("没有可保存的窗口目录，旧窗口记录保留。除“此电脑”外的虚拟目录暂不支持。");
             return saved.Tabs.Count == 0 ? null : saved;
         }
         private async Task SaveSessionAsync(bool automatic)
@@ -82,7 +82,7 @@ namespace ExplorerTabs.App
             var operation = new CancellationTokenSource(30000); workspaceOperation = operation; SetCreationControls(false);
             try
             {
-                var group = await CaptureWorkspaceAsync(operation.Token); if (group == null) throw new InvalidOperationException("当前没有可保存的目录。");
+                var group = await CaptureWorkspaceAsync(operation.Token); if (group == null) throw new InvalidOperationException("当前没有可保存的窗口目录。");
                 group.Name = name; var copy = library.Copy(); var old = copy.Groups.FirstOrDefault(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase));
                 if (old != null)
                 {

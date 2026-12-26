@@ -16,7 +16,7 @@ namespace ExplorerTabs.Core
     [DataContract] public sealed class SavedWorkspace
     {
         [DataMember] public string Id { get; set; } = Guid.NewGuid().ToString("N");
-        [DataMember] public string Name { get; set; } = "上次会话";
+        [DataMember] public string Name { get; set; } = "上次窗口记录";
         [DataMember] public List<WorkspaceTab> Tabs { get; set; } = new List<WorkspaceTab>();
         [DataMember] public int ActiveIndex { get; set; }
         public SavedWorkspace Copy() => new SavedWorkspace { Id = Id, Name = Name, ActiveIndex = ActiveIndex, Tabs = Tabs.Select(t => t.Copy()).ToList() };
@@ -45,11 +45,11 @@ namespace ExplorerTabs.Core
         public static void Validate(WorkspaceLibrary library)
         {
             if (library.Version != 1 || library.Favorites == null || library.Groups == null || library.Favorites.Count > 100 || library.Groups.Count > 50)
-                throw new InvalidDataException("会话库版本或容量无效，原文件保留。");
+                throw new InvalidDataException("窗口记录库版本或容量无效，原文件保留。");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var favorite in library.Favorites)
             {
-                if (favorite == null || !ids.Add(favorite.Id) || !Guid.TryParseExact(favorite.Id, "N", out _)) throw new InvalidDataException("收藏目录身份无效或重复。");
+                if (favorite == null || !ids.Add(favorite.Id) || !Guid.TryParseExact(favorite.Id, "N", out _)) throw new InvalidDataException("收藏窗口目录身份无效或重复。");
                 TabManagementPolicy.NormalizeTitle(favorite.Name); FolderTarget.Normalize(favorite.Directory);
             }
             ids.Clear(); var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +63,7 @@ namespace ExplorerTabs.Core
         private static void ValidateWorkspace(SavedWorkspace workspace)
         {
             if (workspace == null || !Guid.TryParseExact(workspace.Id, "N", out _) || workspace.Tabs == null || workspace.Tabs.Count == 0 || workspace.Tabs.Count > 100 ||
-                workspace.ActiveIndex < 0 || workspace.ActiveIndex >= workspace.Tabs.Count) throw new InvalidDataException("会话标签或激活索引无效。");
+                workspace.ActiveIndex < 0 || workspace.ActiveIndex >= workspace.Tabs.Count) throw new InvalidDataException("窗口记录标签或激活索引无效。");
             TabManagementPolicy.NormalizeTitle(workspace.Name);
             foreach (var tab in workspace.Tabs)
             {
@@ -82,9 +82,9 @@ namespace ExplorerTabs.Core
             if (!File.Exists(FilePath)) return null;
             using (var stream = File.OpenRead(FilePath))
             {
-                if (stream.Length > 1024 * 1024) throw new InvalidDataException("会话库超过 1 MB，未读取或覆盖。");
+                if (stream.Length > 1024 * 1024) throw new InvalidDataException("窗口记录库超过 1 MB，未读取或覆盖。");
                 var result = (WorkspaceLibrary?)new DataContractJsonSerializer(typeof(WorkspaceLibrary)).ReadObject(stream);
-                if (result == null) throw new InvalidDataException("会话库为空。");
+                if (result == null) throw new InvalidDataException("窗口记录库为空。");
                 WorkspaceLibrary.Validate(result); return result;
             }
         }
@@ -97,7 +97,7 @@ namespace ExplorerTabs.Core
             {
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 { new DataContractJsonSerializer(typeof(WorkspaceLibrary)).WriteObject(stream, library);
-                    if (stream.Length > 1024 * 1024) throw new InvalidDataException("会话库超过 1 MB，旧文件保留。");
+                    if (stream.Length > 1024 * 1024) throw new InvalidDataException("窗口记录库超过 1 MB，旧文件保留。");
                     stream.Flush(true); }
                 if (File.Exists(FilePath)) File.Replace(temp, FilePath, null); else File.Move(temp, FilePath);
             }

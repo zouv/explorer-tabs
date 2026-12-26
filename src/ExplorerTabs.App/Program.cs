@@ -87,8 +87,8 @@ namespace ExplorerTabs.App
                     catch (Exception error)
                     {
                         log.Write("Workspace invalid/unreadable; original preserved, persistence disabled", error); workspaceStore = null;
-                        MessageBox.Show("会话库无法读取，原文件保留且本次不自动覆盖。收藏 / 标签组 / 会话保存暂不可用。\n请备份并检查 workspace.json 后重启。\n\n" + error.Message,
-                            "ExplorerTabs 会话库", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show("窗口记录库无法读取，原文件保留且本次不自动覆盖。收藏 / 标签组 / 窗口记录保存暂不可用。\n请备份并检查 workspace.json 后重启。\n\n" + error.Message,
+                            "ExplorerTabs 窗口记录库", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     if (startupReport != null) form.ConfigureStartupRecovery(startupReport.Missing.Count);
                     form.ConfigureLibrary(workspaceStore, workspace);
@@ -243,8 +243,8 @@ namespace ExplorerTabs.App
             string details = report.Summary;
             if (report.Missing.Count > 0)
                 details += "\n\n以下原窗口已失效（已消失或身份不匹配）：\n" + string.Join("\n", report.Missing) +
-                    "\n\n本次没有重新打开目录，也不能恢复原窗口的选择、滚动或导航历史。" +
-                    "如需继续，请在主界面的“会话与恢复”中显式重新打开已保存的目录；目录快照不等于原窗口状态。";
+                    "\n\n本次没有重新打开窗口目录，也不能恢复原窗口的选择、滚动或导航历史。" +
+                    "如需继续，请在主界面的“窗口记录与恢复”中显式重新打开已保存的窗口目录；窗口目录快照不等于原窗口状态。";
             if (report.Errors.Count > 0)
                 details += "\n\n以下窗口恢复失败，记录已保留。请不要删除恢复日志：\n" + string.Join("\n", report.Errors);
             return details;

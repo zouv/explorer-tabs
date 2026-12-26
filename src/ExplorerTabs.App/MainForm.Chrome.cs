@@ -44,7 +44,7 @@ namespace ExplorerTabs.App
             var captions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = ChromePixels(126), Height = ChromePixels(36), WrapContents = false, Padding = Padding.Empty, Margin = Padding.Empty };
             var minimize = new IconButton(UiGlyph.Minimize, "最小化") { Caption = true };
             maximizeButton = new IconButton(UiGlyph.Maximize, "最大化 / 还原") { Caption = true };
-            closeButton = new IconButton(UiGlyph.Close, "关闭所有会话窗口并退出应用") { Caption = true };
+            closeButton = new IconButton(UiGlyph.Close, "关闭所有标签并退出应用") { Caption = true };
             foreach (var b in new[] { minimize, maximizeButton, closeButton }) { b.Size = new Size(ChromePixels(42), ChromePixels(34)); b.Margin = Padding.Empty; chromeTips.SetToolTip(b, b.Text); captions.Controls.Add(b); }
             minimize.Click += (_, __) => WindowState = FormWindowState.Minimized;
             maximizeButton.Click += (_, __) => ToggleMaximize();
@@ -62,7 +62,7 @@ namespace ExplorerTabs.App
         private void UpdateCloseButtonHint()
         {
             if (closeButton == null) return;
-            string text = settings.HideToTrayOnGlobalHotkey ? "隐藏到系统托盘" : "关闭所有会话窗口并退出应用";
+            string text = settings.HideToTrayOnGlobalHotkey ? "隐藏到系统托盘" : "关闭所有标签并退出应用";
             closeButton.Text = text; closeButton.AccessibleName = text;
             chromeTips.SetToolTip(closeButton, text);
         }

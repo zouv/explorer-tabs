@@ -152,7 +152,7 @@ namespace ExplorerTabs.App
             {
                 var favorite = record.Copy();
                 if (MenuIdle && controller.Sessions.Count < 100)
-                    entries.Add(new PickerEntry("打开收藏目录 · " + favorite.Name, FolderTarget.Display(favorite.Directory), favorite));
+                    entries.Add(new PickerEntry("打开收藏窗口目录 · " + favorite.Name, FolderTarget.Display(favorite.Directory), favorite));
             }
             foreach (var record in library.Groups)
             {

@@ -28,10 +28,18 @@ namespace ExplorerTabs.App
         private bool workspaceOperationSilent;
         private bool workspaceTouched, exitPreparing, exitCaptureDone;
         private DateTime nextAutosave = DateTime.MinValue;
-        private readonly FlowLayoutPanel sessionOffer = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 4, 8, 4), BackColor = Color.FromArgb(230, 239, 252), Visible = false };
-        private readonly Label sessionOfferText = new Label { AutoSize = true, Margin = new Padding(4, 5, 4, 5) };
-        private readonly ActionButton sessionOfferRestore = new ActionButton("重新打开上次会话", true) { Width = 176, Height = 30 };
-        private readonly ActionButton sessionOfferDismiss = new ActionButton("暂不打开") { Width = 88, Height = 30 };
+        private readonly TableLayoutPanel sessionOffer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, Height = 38, AutoSize = false, ColumnCount = 3, RowCount = 1,
+            Padding = new Padding(12, 4, 12, 4), BackColor = Color.FromArgb(230, 239, 252), Visible = false
+        };
+        private readonly Label sessionOfferText = new Label
+        {
+            AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true, UseMnemonic = false, Margin = new Padding(0, 0, 12, 0)
+        };
+        private readonly ActionButton sessionOfferRestore = new ActionButton("重新打开上次窗口记录", true) { Height = 30 };
+        private readonly ActionButton sessionOfferDismiss = new ActionButton("暂不打开") { Height = 30 };
         private bool restoringWorkspace;
         private SavedWorkspace? offeredSession;
         private int startupMissingWindows;
@@ -52,7 +60,7 @@ namespace ExplorerTabs.App
             toolbarRight.BackColor = HostTheme.Canvas;
             var search = new IconButton(UiGlyph.Search, "搜索标签…");
             var favorites = new IconButton(UiGlyph.Favorites, "收藏与标签组…");
-            var session = new IconButton(UiGlyph.Session, "会话与恢复…");
+            var session = new IconButton(UiGlyph.Session, "窗口记录与恢复…");
             var windows = new IconButton(UiGlyph.DetachWindow, "分离标签…");
             search.Click += (_, __) => QueueUi(ShowTabPickerAsync); favorites.Click += (_, __) => ShowLibraryMenu(favorites); session.Click += (_, __) => ShowSessionMenu(session);
             windows.Click += (_, __) => ShowManagedMenu(CreateDetachMenu(), windows);
@@ -86,10 +94,20 @@ namespace ExplorerTabs.App
                 });
             };
             sessionOfferDismiss.Click += (_, __) => { sessionOfferDismissed = true; sessionOffer.Visible = false; };
-            sessionOfferRestore.AccessibleDescription = "按保存的目录创建新的 Explorer 标签；不恢复原窗口的选中项、滚动位置或导航历史。";
+            sessionOfferRestore.AccessibleDescription = "按保存的窗口目录创建新的 Explorer 标签；不恢复原窗口的选中项、滚动位置或导航历史。";
             chromeTips.SetToolTip(sessionOfferRestore, sessionOfferRestore.AccessibleDescription);
-            sessionOffer.Controls.AddRange(new Control[] { sessionOfferText, sessionOfferRestore, sessionOfferDismiss });
-            sessionOffer.SetFlowBreak(sessionOfferText, true);
+            sessionOfferRestore.Width = Math.Max(140, TextRenderer.MeasureText(sessionOfferRestore.Text, Font).Width + 30);
+            sessionOfferDismiss.Width = Math.Max(80, TextRenderer.MeasureText(sessionOfferDismiss.Text, Font).Width + 30);
+            sessionOfferRestore.Anchor = sessionOfferDismiss.Anchor = AnchorStyles.Right;
+            sessionOfferRestore.Margin = new Padding(0, 0, 8, 0);
+            sessionOfferDismiss.Margin = Padding.Empty;
+            sessionOffer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            sessionOffer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            sessionOffer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            sessionOffer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            sessionOffer.Controls.Add(sessionOfferText, 0, 0);
+            sessionOffer.Controls.Add(sessionOfferRestore, 1, 0);
+            sessionOffer.Controls.Add(sessionOfferDismiss, 2, 0);
             sessionOffer.SizeChanged += (_, __) => LayoutSessionOffer();
             Controls.Add(sessionOffer); Controls.SetChildIndex(sessionOffer, Controls.GetChildIndex(chrome!) - 1);
             tabs.ConfigureLayout(settings.WrapTabs, settings.MaximumTabRows);
@@ -122,7 +140,7 @@ namespace ExplorerTabs.App
             menu.ShowItemToolTips = true;
             var retain = menu.Items.Add("退出并保留窗口", null, (_, __) => QueueMenuAction(CloseRestoringWindows));
             retain.Enabled = !closing && !exitPreparing && !disposingUi;
-            retain.ToolTipText = "退出 ExplorerTabs；所有标签恢复为独立 Explorer 窗口，目录保持打开；恢复未完成时保留应用。";
+            retain.ToolTipText = "退出 ExplorerTabs；所有标签恢复为独立 Explorer 窗口，窗口目录保持打开；恢复未完成时保留应用。";
             if (!includeClose) return;
             var close = menu.Items.Add("关闭所有标签并退出", null, (_, __) => QueueMenuAction(RequestExitByClosingSessions));
             close.Enabled = !closing && !exitPreparing && !disposingUi && controller.Sessions.All(s => s.State == SessionState.Attached);
@@ -136,7 +154,7 @@ namespace ExplorerTabs.App
             var active = controller.Active;
             var detach = menu.Items.Add("分离当前标签", null, (_, __) => { if (active != null) QueueMenuAction(() => Detach(active)); });
             detach.Enabled = CanDetachTabs && active != null && controller.Sessions.Contains(active);
-            detach.ToolTipText = "将当前标签恢复为独立 Explorer 窗口，目录保持打开。";
+            detach.ToolTipText = "将当前标签恢复为独立 Explorer 窗口，窗口目录保持打开。";
             var all = menu.Items.Add("分离所有标签", null, (_, __) => QueueMenuAction(() => DetachAll(false)));
             all.Enabled = CanDetachTabs;
             all.ToolTipText = "将所有标签恢复为独立 Explorer 窗口；ExplorerTabs 保持运行。";
@@ -180,14 +198,15 @@ namespace ExplorerTabs.App
             if (restoringWorkspace) return;
             offeredSession = library.LastSession?.Copy();
             bool canOffer = settings.RememberSession && offeredSession != null;
+            int count = offeredSession?.Tabs.Count ?? 0;
             if (startupMissingWindows > 0)
             {
-                sessionOfferText.Text = $"上次的 {startupMissingWindows} 个原窗口已失效，无法恢复原窗口。\n" +
-                    (offeredSession == null ? "没有可用的已保存会话；窗口标题不能用于重建目录，请手动新建标签。" :
-                    canOffer ? $"已保存 {offeredSession.Tabs.Count} 个目录，可重新打开为新标签。" :
-                    $"已保存 {offeredSession.Tabs.Count} 个目录；记住会话已关闭，可从“会话与恢复”菜单手动打开。");
+                sessionOfferText.Text = offeredSession == null
+                    ? $"上次的 {startupMissingWindows} 个原窗口已失效，没有可用的已保存窗口记录，请手动新建标签。"
+                    : canOffer ? $"上次的 {startupMissingWindows} 个原窗口已失效；已保存 {count} 个窗口目录，可重新打开为新标签。"
+                    : $"上次的 {startupMissingWindows} 个原窗口已失效；已保存 {count} 个窗口目录，自动保存窗口记录已关闭，可在“窗口记录与恢复”菜单手动打开。";
             }
-            else sessionOfferText.Text = offeredSession == null ? "" : $"上次会话已保存 {offeredSession.Tabs.Count} 个目录，可重新打开为新标签。";
+            else sessionOfferText.Text = offeredSession == null ? "" : $"上次已保存 {count} 个窗口目录，可重新打开为新标签。";
             sessionOfferRestore.Visible = canOffer;
             RefreshSessionOfferControls();
             sessionOffer.Visible = !sessionOfferDismissed && controller.Sessions.Count == 0 && (startupMissingWindows > 0 || canOffer);
@@ -195,15 +214,11 @@ namespace ExplorerTabs.App
         }
         private void RefreshSessionOfferControls() => sessionOfferRestore.Enabled = settings.RememberSession &&
             offeredSession != null && CanOpenWorkspace(offeredSession);
-        private void LayoutSessionOffer()
-        {
-            int width = Math.Max(1, sessionOffer.ClientSize.Width - sessionOffer.Padding.Horizontal - sessionOfferText.Margin.Horizontal);
-            if (sessionOfferText.MaximumSize.Width != width) sessionOfferText.MaximumSize = new Size(width, 0);
-        }
+        private void LayoutSessionOffer() => sessionOffer.PerformLayout();
         private void BeginRestoreView(SavedWorkspace saved)
         {
             restoringWorkspace = true;
-            pendingView.Begin($"正在恢复「{saved.Name}」…", "正在读取已保存的目录；可随时停止。", StopWorkspaceRestore, "停止恢复");
+            pendingView.Begin($"正在恢复「{saved.Name}」…", "正在读取已保存的窗口目录；可随时停止。", StopWorkspaceRestore, "停止恢复");
         }
         private void ShowRestoreProgress(SavedWorkspace saved, int index, int attempt)
         {
@@ -228,7 +243,7 @@ namespace ExplorerTabs.App
         {
             if (IsDisposed) return;
             restoringWorkspace = false;
-            string title = stopped ? "恢复已停止" : "部分目录未打开";
+            string title = stopped ? "恢复已停止" : "部分窗口目录未打开";
             string hint = stopped
                 ? $"已打开 {restored} / {total} 个标签；其余可手动新建。"
                 : $"已打开 {restored} / {total} 个标签；{failures.Count} 个未打开：\r\n{failures[0]}";
@@ -266,7 +281,7 @@ namespace ExplorerTabs.App
                 var text = MenuText(displayTitle);
                 var item = new ToolStripMenuItem(text)
                 {
-                    ToolTipText = "加入为标签：" + displayTitle + "\n接管此 Explorer 窗口，不重新打开目录。",
+                    ToolTipText = "加入为标签：" + displayTitle + "\n接管此 Explorer 窗口，不重新打开窗口目录。",
                     Enabled = MenuIdle
                 };
                 item.Click += (_, __) => QueueMenuAction(() => AttachSelectedWindows(new[] { identity }));
@@ -391,28 +406,28 @@ namespace ExplorerTabs.App
         }
         private void CommitLibrary(WorkspaceLibrary candidate)
         {
-            if (libraryStore == null) throw new InvalidOperationException("会话库不可用，未保存。请备份并修复 workspace.json 后重启。");
+            if (libraryStore == null) throw new InvalidOperationException("窗口记录库不可用，未保存。请备份并修复 workspace.json 后重启。");
             libraryStore.Save(candidate); library = candidate.Copy();
             if (sessionOffer.Visible) ShowSessionOffer();
         }
         private ContextMenuStrip CreateSessionMenu()
         {
             var menu = new ContextMenuStrip { ShowItemToolTips = true };
-            var save = menu.Items.Add("保存当前会话", null, (_, __) => QueueUi(() => SaveSessionAsync(false)));
+            var save = menu.Items.Add("保存当前窗口记录", null, (_, __) => QueueUi(() => SaveSessionAsync(false)));
             save.Enabled = CanCaptureWorkspace;
-            save.ToolTipText = "更新用于下次恢复的会话快照，覆盖此前快照；长期保存请使用标签组。";
+            save.ToolTipText = "更新用于下次恢复的窗口记录快照，覆盖此前快照；长期保存请使用标签组。";
             ShowShortcut(save, ShortcutChord(HostCommand.SaveSession));
             var snapshot = library.LastSession?.Copy();
-            var restore = menu.Items.Add("恢复上次会话", null, (_, __) => { if (snapshot != null) QueueUi(() => OpenWorkspaceAsync(snapshot)); });
+            var restore = menu.Items.Add("恢复上次窗口记录", null, (_, __) => { if (snapshot != null) QueueUi(() => OpenWorkspaceAsync(snapshot)); });
             restore.Enabled = snapshot != null && CanOpenWorkspace(snapshot);
-            restore.ToolTipText = "将保存的会话快照追加为新标签，不替换当前标签。";
+            restore.ToolTipText = "将保存的窗口记录快照追加为新标签，不替换当前标签。";
             ShowNote(restore, "追加");
             var reopen = menu.Items.Add("重新打开关闭的标签", null, (_, __) => QueueUi(ReopenTabAsync));
             reopen.Enabled = MenuIdle && closedTabs.Count > 0 && controller.Sessions.Count < 100;
-            reopen.ToolTipText = "按关闭顺序逐个恢复最近的标签目录与名称；最多保留 20 项可恢复记录。";
+            reopen.ToolTipText = "按关闭顺序逐个恢复最近的标签窗口目录与名称；最多保留 20 项可恢复记录。";
             ShowShortcut(reopen, ShortcutChord(HostCommand.ReopenTab));
             menu.Items.Add(new ToolStripSeparator());
-            var clear = menu.Items.Add("清除上次会话记录", null, (_, __) => QueueMenuAction(ClearSavedSession));
+            var clear = menu.Items.Add("清除上次窗口记录", null, (_, __) => QueueMenuAction(ClearSavedSession));
             clear.Enabled = MenuIdle && library.LastSession != null && libraryStore != null;
             clear.ToolTipText = "只清除恢复快照，不关闭标签、不删除收藏或标签组；开启自动保存后，后续标签变化可能再次保存快照。";
             return menu;
@@ -420,7 +435,7 @@ namespace ExplorerTabs.App
         private void ClearSavedSession()
         {
             if (!MenuIdle || libraryStore == null || library.LastSession == null) return;
-            RunSafely("清除会话失败", () =>
+            RunSafely("清除窗口记录失败", () =>
             {
                 var copy = library.Copy(); copy.LastSession = null; CommitLibrary(copy);
                 workspaceTouched = false; sessionOffer.Visible = false;
@@ -431,15 +446,15 @@ namespace ExplorerTabs.App
         {
             var menu = new ContextMenuStrip { ShowItemToolTips = true };
             var active = controller.Active;
-            var add = menu.Items.Add("收藏当前目录…", null, (_, __) => { if (active != null) QueueUi(() => AddFavoriteAsync(active)); });
+            var add = menu.Items.Add("收藏当前窗口目录…", null, (_, __) => { if (active != null) QueueUi(() => AddFavoriteAsync(active)); });
             add.Enabled = CanUseTab(active) && CanReadDirectory(active!) && libraryStore != null;
-            add.ToolTipText = "为当前标签的目录命名并保存到收藏。";
-            var browse = menu.Items.Add("收藏其他目录…", null, (_, __) => QueueUi(AddFolderBookmarkAsync));
+            add.ToolTipText = "为当前标签的窗口目录命名并保存到收藏。";
+            var browse = menu.Items.Add("收藏其他窗口目录…", null, (_, __) => QueueUi(AddFolderBookmarkAsync));
             browse.Enabled = MenuIdle && libraryStore != null;
-            browse.ToolTipText = "选择目录并保存到收藏，不立即打开新标签。";
+            browse.ToolTipText = "选择窗口目录并保存到收藏，不立即打开新标签。";
             var save = menu.Items.Add("保存当前标签组…", null, (_, __) => QueueUi(SaveGroupAsync));
             save.Enabled = CanCaptureWorkspace;
-            save.ToolTipText = "为当前标签集合命名，保存目录、顺序与标签名称；不会覆盖恢复快照。";
+            save.ToolTipText = "为当前标签集合命名，保存窗口目录、顺序与标签名称；不会覆盖恢复快照。";
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripLabel("收藏（" + library.Favorites.Count + "）") { ForeColor = HostTheme.MutedText });
             foreach (var record in library.Favorites)
@@ -454,7 +469,7 @@ namespace ExplorerTabs.App
                 item.Click += (_, __) => QueueUi(() => OpenWorkspaceAsync(saved));
                 menu.Items.Add(item);
             }
-            if (library.Favorites.Count == 0) menu.Items.Add(new ToolStripMenuItem("暂无收藏目录") { Enabled = false });
+            if (library.Favorites.Count == 0) menu.Items.Add(new ToolStripMenuItem("暂无收藏窗口目录") { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripLabel("标签组（" + library.Groups.Count + "）") { ForeColor = HostTheme.MutedText });
             foreach (var record in library.Groups)
@@ -462,7 +477,7 @@ namespace ExplorerTabs.App
                 var group = record.Copy();
                 var item = new ToolStripMenuItem("追加「" + MenuText(group.Name) + "（" + group.Tabs.Count + "标签）」")
                 {
-                    ToolTipText = "追加打开标签组：" + group.Name + "\n将 " + group.Tabs.Count + " 个保存的目录追加为新标签，不替换当前标签。",
+                    ToolTipText = "追加打开标签组：" + group.Name + "\n将 " + group.Tabs.Count + " 个保存的窗口目录追加为新标签，不替换当前标签。",
                     Enabled = CanOpenWorkspace(group)
                 };
                 item.Click += (_, __) => QueueUi(() => OpenWorkspaceAsync(group));
@@ -472,10 +487,10 @@ namespace ExplorerTabs.App
             menu.Items.Add(new ToolStripSeparator());
             var manage = menu.Items.Add("管理收藏与标签组…", null, (_, __) => QueueUi(ShowLibraryManagerAsync));
             manage.Enabled = MenuIdle && libraryStore != null;
-            manage.ToolTipText = libraryStore == null ? "会话库不可写：已有记录仍可打开；请备份并修复 workspace.json 后重启。" :
+            manage.ToolTipText = libraryStore == null ? "窗口记录库不可写：已有记录仍可打开；请备份并修复 workspace.json 后重启。" :
                 "集中重命名、删除收藏或删除标签组；不会关闭已打开的标签。";
             if (libraryStore == null)
-                menu.Items.Add(new ToolStripLabel("会话库不可写：仅可打开已有记录") { ForeColor = HostTheme.MutedText });
+                menu.Items.Add(new ToolStripLabel("窗口记录库不可写：仅可打开已有记录") { ForeColor = HostTheme.MutedText });
             return menu;
         }
         private void ShowLibraryMenu(Control anchor) => ShowManagedMenu(CreateLibraryMenu(), anchor);
@@ -543,7 +558,7 @@ namespace ExplorerTabs.App
         private Task AddFolderBookmarkAsync()
         {
             if (!MenuIdle || libraryStore == null) return Task.CompletedTask;
-            string path; using (EnterModal()) using (var picker = new FolderBrowserDialog { Description = "选择要收藏的普通目录", ShowNewFolderButton = false }) { if (picker.ShowDialog(this) != DialogResult.OK) return Task.CompletedTask; path = FolderTarget.Normalize(picker.SelectedPath); }
+            string path; using (EnterModal()) using (var picker = new FolderBrowserDialog { Description = "选择要收藏的窗口目录", ShowNewFolderButton = false }) { if (picker.ShowDialog(this) != DialogResult.OK) return Task.CompletedTask; path = FolderTarget.Normalize(picker.SelectedPath); }
             AddBookmark(path, path); return Task.CompletedTask;
         }
         private async Task AddFavoriteAsync(WindowSession session)
@@ -554,7 +569,7 @@ namespace ExplorerTabs.App
         private void AddBookmark(string path, string suggestedName)
         {
             if (!MenuIdle || libraryStore == null) return;
-            string? name = AskName("收藏目录", suggestedName); if (name == null) return;
+            string? name = AskName("收藏窗口目录", suggestedName); if (name == null) return;
             var copy = library.Copy(); var existing = copy.Favorites.FirstOrDefault(f => FolderTarget.Same(f.Directory, path));
             if (existing == null) copy.Favorites.Add(new FolderBookmark { Name = name, Directory = path }); else existing.Name = name; CommitLibrary(copy);
         }

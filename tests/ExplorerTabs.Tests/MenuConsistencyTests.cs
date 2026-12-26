@@ -37,8 +37,8 @@ namespace ExplorerTabs.Tests
                         MenuItem(menu, "退出并保留窗口").Enabled && !menu.Items.Cast<ToolStripItem>().Any(i => i.Text.StartsWith("关闭")),
                         "empty detach menu contains no destructive close and disables unavailable detach actions");
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(!MenuItem(menu, "保存当前会话").Enabled && !MenuItem(menu, "重新打开关闭的标签").Enabled &&
-                        MenuItem(menu, "恢复上次会话").Enabled && MenuItem(menu, "清除上次会话记录").Enabled,
+                    Check(!MenuItem(menu, "保存当前窗口记录").Enabled && !MenuItem(menu, "重新打开关闭的标签").Enabled &&
+                        MenuItem(menu, "恢复上次窗口记录").Enabled && MenuItem(menu, "清除上次窗口记录").Enabled,
                         "empty host offers explicit restore/clear but no empty save or unavailable reopen");
                 var one = Add(host, 1); var two = Add(host, 2); host.Activate(one, Bounds); UiCall(form, "RefreshTabs");
                 using (var modal = (IDisposable)UiCall(form, "EnterModal")!)
@@ -74,7 +74,7 @@ namespace ExplorerTabs.Tests
                 using (var menu = (ContextMenuStrip)UiCall(form, "CreateTabMenu", two)!)
                 {
                     var createRight = MenuItem(menu, "在右侧新建");
-                    Check(createRight.Enabled && createRight.ToolTipText.Contains("默认目录"),
+                    Check(createRight.Enabled && createRight.ToolTipText.Contains("默认窗口目录"),
                         "tab menu offers a new tab on the right using the configured default directory");
                     service.Paths[two.Identity.Handle] = @"D:\Anchor";
                     service.NextHandle = 13; api.Alive.Add(13);
@@ -95,34 +95,34 @@ namespace ExplorerTabs.Tests
                 using (var menu = MakeMenu(form, "CreateLibraryMenu"))
                 using (var tab = (ContextMenuStrip)UiCall(form, "CreateTabMenu", one)!)
                 {
-                    Check(!MenuItem(menu, "收藏当前目录…").Enabled && !MenuItem(menu, "收藏其他目录…").Enabled &&
+                    Check(!MenuItem(menu, "收藏当前窗口目录…").Enabled && !MenuItem(menu, "收藏其他窗口目录…").Enabled &&
                         !MenuItem(menu, "保存当前标签组…").Enabled && !MenuItem(menu, "管理收藏与标签组…").Enabled &&
-                        !MenuItem(tab, "收藏此目录…").Enabled, "unwritable library disables all persistent edits, including tab context menu");
+                        !MenuItem(tab, "收藏此窗口目录…").Enabled, "unwritable library disables all persistent edits, including tab context menu");
                     Check(MenuItem(menu, "资料 && 开发").Enabled && MenuItem(menu, "追加「项目 && 工具（2标签）」").Enabled &&
                         menu.Items.OfType<ToolStripLabel>().Any(i => i.Text.Contains("不可写")), "unwritable library keeps existing records readable/openable and explains restriction");
                 }
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(!MenuItem(menu, "保存当前会话").Enabled && !MenuItem(menu, "清除上次会话记录").Enabled &&
-                        MenuItem(menu, "恢复上次会话").Enabled, "unwritable library allows restore but never save or clear");
-                Check(CommandEntries(form).Any(e => EntryText(e, "Title").StartsWith("打开收藏目录")) &&
-                    !CommandEntries(form).Any(e => EntryText(e, "Title") == "管理收藏与标签组…" || EntryText(e, "Title") == "保存当前会话"),
+                    Check(!MenuItem(menu, "保存当前窗口记录").Enabled && !MenuItem(menu, "清除上次窗口记录").Enabled &&
+                        MenuItem(menu, "恢复上次窗口记录").Enabled, "unwritable library allows restore but never save or clear");
+                Check(CommandEntries(form).Any(e => EntryText(e, "Title").StartsWith("打开收藏窗口目录")) &&
+                    !CommandEntries(form).Any(e => EntryText(e, "Title") == "管理收藏与标签组…" || EntryText(e, "Title") == "保存当前窗口记录"),
                     "command palette follows library read-only state and shared terminology");
                 MainType.GetMethod("ConfigureLibrary")!.Invoke(form, new object[] { store, store.Value });
                 var settings = UiField<AppSettings>(form, "settings");
                 settings.KeyBindings.Single(b => b.Command == HostCommand.SaveSession).Chord = "Ctrl+Alt+S";
                 settings.KeyBindings.Single(b => b.Command == HostCommand.ReopenTab).Chord = "Ctrl+Alt+R";
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(MenuItem(menu, "保存当前会话").ShortcutKeyDisplayString == "Ctrl+Alt+S" &&
+                    Check(MenuItem(menu, "保存当前窗口记录").ShortcutKeyDisplayString == "Ctrl+Alt+S" &&
                         MenuItem(menu, "重新打开关闭的标签").ShortcutKeyDisplayString == "Ctrl+Alt+R" &&
-                        MenuItem(menu, "恢复上次会话").ShortcutKeyDisplayString == "追加" &&
-                        !MenuItem(menu, "恢复上次会话").Text.Contains("追加") &&
-                        MenuItem(menu, "清除上次会话记录").ToolTipText.Contains("后续标签变化"),
+                        MenuItem(menu, "恢复上次窗口记录").ShortcutKeyDisplayString == "追加" &&
+                        !MenuItem(menu, "恢复上次窗口记录").Text.Contains("追加") &&
+                        MenuItem(menu, "清除上次窗口记录").ToolTipText.Contains("后续标签变化"),
                         "session notes and actual shortcut bindings use the right-aligned menu column");
-                Check(CommandEntries(form).Any(e => EntryText(e, "Title") == "保存当前会话" && EntryText(e, "Detail") == "Ctrl+Alt+S"),
+                Check(CommandEntries(form).Any(e => EntryText(e, "Title") == "保存当前窗口记录" && EntryText(e, "Detail") == "Ctrl+Alt+S"),
                     "command palette uses actual custom shortcut instead of hardcoded default");
                 settings.ShortcutsEnabled = false;
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(string.IsNullOrEmpty(MenuItem(menu, "保存当前会话").ShortcutKeyDisplayString) &&
+                    Check(string.IsNullOrEmpty(MenuItem(menu, "保存当前窗口记录").ShortcutKeyDisplayString) &&
                         string.IsNullOrEmpty(MenuItem(menu, "重新打开关闭的标签").ShortcutKeyDisplayString), "disabled shortcuts are absent from session menu");
                 Check(CommandEntries(form).Where(e => e.GetType().GetProperty("Value")!.GetValue(e) is HostCommand).All(e => EntryText(e, "Detail") == ""),
                     "disabled shortcuts are absent from command palette");
@@ -139,8 +139,8 @@ namespace ExplorerTabs.Tests
                 service.Reading = true;
                 using (var menu = MakeMenu(form, "CreateLibraryMenu"))
                 using (var sessionMenu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(!MenuItem(menu, "收藏当前目录…").Enabled && !MenuItem(menu, "保存当前标签组…").Enabled &&
-                        !MenuItem(sessionMenu, "保存当前会话").Enabled && MenuItem(menu, "资料 && 开发").Enabled,
+                    Check(!MenuItem(menu, "收藏当前窗口目录…").Enabled && !MenuItem(menu, "保存当前标签组…").Enabled &&
+                        !MenuItem(sessionMenu, "保存当前窗口记录").Enabled && MenuItem(menu, "资料 && 开发").Enabled,
                         "directory reader busy disables captures but does not disable independent saved opens");
                 service.Reading = false;
                 foreach (string busyField in new[] { "closing", "exitPreparing" })
@@ -159,7 +159,7 @@ namespace ExplorerTabs.Tests
                     using (var menu = MakeMenu(form, "CreateLibraryMenu"))
                     using (var tab = (ContextMenuStrip)UiCall(form, "CreateTabMenu", one)!)
                     using (var detach = MakeMenu(form, "CreateDetachMenu"))
-                        Check(!MenuItem(menu, "收藏当前目录…").Enabled && !MenuItem(menu, "保存当前标签组…").Enabled &&
+                        Check(!MenuItem(menu, "收藏当前窗口目录…").Enabled && !MenuItem(menu, "保存当前标签组…").Enabled &&
                             !MenuItem(tab, "关闭标签").Enabled && !MenuItem(detach, "分离所有标签").Enabled,
                             "close directory capture disables duplicate close, capture and detach conflicts");
                     UiField<Dictionary<WindowSession, CancellationTokenSource>>(form, "closeReading").Remove(one);
@@ -168,7 +168,7 @@ namespace ExplorerTabs.Tests
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
                 using (var tab = (ContextMenuStrip)UiCall(form, "CreateTabMenu", one)!)
                 using (var detach = MakeMenu(form, "CreateDetachMenu"))
-                    Check(!MenuItem(menu, "保存当前会话").Enabled && tab.Items.OfType<ToolStripMenuItem>().All(i => !i.Enabled) &&
+                    Check(!MenuItem(menu, "保存当前窗口记录").Enabled && tab.Items.OfType<ToolStripMenuItem>().All(i => !i.Enabled) &&
                         !MenuItem(detach, "分离当前标签").Enabled && !MenuItem(detach, "分离所有标签").Enabled,
                         "pending close disables capture and mutations of closing session without detaching its window");
                 host.RetryClose(one);
@@ -198,7 +198,7 @@ namespace ExplorerTabs.Tests
                 using (var session = MakeMenu(form, "CreateSessionMenu"))
                 using (var tab = (ContextMenuStrip)UiCall(form, "CreateTabMenu", one)!)
                     Check(!MenuItem(menu, "资料 && 开发").Enabled && !MenuItem(menu, "追加「项目 && 工具（2标签）」").Enabled &&
-                        !MenuItem(session, "恢复上次会话").Enabled && !MenuItem(session, "重新打开关闭的标签").Enabled &&
+                        !MenuItem(session, "恢复上次窗口记录").Enabled && !MenuItem(session, "重新打开关闭的标签").Enabled &&
                         !MenuItem(tab, "复制标签").Enabled, "100-tab capacity disables opens/reopen/duplicate before an error or no-op");
             }
             host.DetachAll();
@@ -210,13 +210,13 @@ namespace ExplorerTabs.Tests
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
                 {
                     UiField<WorkspaceLibrary>(form, "library").LastSession!.Tabs[0].Directory = @"D:\Changed";
-                    MenuItem(menu, "恢复上次会话").PerformClick();
+                    MenuItem(menu, "恢复上次窗口记录").PerformClick();
                     Check(PumpUntil(() => restoreHost.Sessions.Count == 2 && UiField<CancellationTokenSource?>(form, "workspaceOperation") == null, 2000) &&
                         restoreService.CreatedPaths.SequenceEqual(new[] { @"C:\One", @"C:\Two" }), "session restore stays anchored to captured snapshot instead of changed live record");
                 }
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
                 {
-                    MenuItem(menu, "清除上次会话记录").PerformClick();
+                    MenuItem(menu, "清除上次窗口记录").PerformClick();
                     Check(PumpUntil(() => restoreStore.Saves == 1, 2000) && restoreStore.Value.LastSession == null &&
                         restoreStore.Value.Favorites.Count == 1 && restoreStore.Value.Groups.Count == 1 && restoreHost.Sessions.Count == 2 && restoreCloser.Calls.Count == 0,
                         "clear removes only snapshot, persists once and never closes current windows or deletes library entries");
@@ -238,7 +238,7 @@ namespace ExplorerTabs.Tests
                     Check(IsValidMenuUnicode(candidate.Text), "title shortening does not split surrogate pairs");
                 }
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(!MenuItem(menu, "恢复上次会话").Enabled && !MenuItem(menu, "清除上次会话记录").Enabled,
+                    Check(!MenuItem(menu, "恢复上次窗口记录").Enabled && !MenuItem(menu, "清除上次窗口记录").Enabled,
                         "missing snapshot disables both restore and clear");
                 Check(HostShortcutCatalog.Name(HostCommand.CloseTab) == "关闭标签" && HostShortcutCatalog.Name(HostCommand.ReopenTab) == "重新打开关闭的标签",
                     "shortcut settings use the same close/reopen names as menus");

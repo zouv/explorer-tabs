@@ -182,7 +182,7 @@ namespace ExplorerTabs.Tests
                 PumpFor(80);
                 Check(form.Visible, "registered activation message restores the host when the event listener is unavailable");
                 UiCall(form, "ApplySettings", new AppSettings { HideToTrayOnGlobalHotkey = false, RememberSession = false });
-                Check(close.Text == "关闭所有会话窗口并退出应用" && !tray!.Visible,
+                Check(close.Text == "关闭所有标签并退出应用" && !tray!.Visible,
                     "turning the preference off restores the exit hint and hides the tray icon");
                 UiCall(form, "ApplySettings", new AppSettings { HideToTrayOnGlobalHotkey = true, RememberSession = false });
                 UiCall(form, "RequestExitByClosingSessions");
