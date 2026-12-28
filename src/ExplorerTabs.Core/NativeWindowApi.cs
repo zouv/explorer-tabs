@@ -210,7 +210,10 @@ namespace ExplorerTabs.Core
                     NativeMethods.WsThickFrame | NativeMethods.WsMinimizeBox | NativeMethods.WsMaximizeBox |
                     NativeMethods.WsSysMenu | 0x20000000L | 0x01000000L | 0x10000000L)) | NativeMethods.WsChild | NativeMethods.WsClipSiblings;
                 WriteLong(snapshot.Identity.Hwnd, NativeMethods.GwlStyle, childStyle);
-                WriteLong(snapshot.Identity.Hwnd, NativeMethods.GwlExStyle, snapshot.ExtendedStyle & ~NativeMethods.WsExAppWindow);
+                // Windows strips WS_EX_WINDOWEDGE once the window is WS_CHILD; requesting it again
+                // is a no-op that can report the stale previous value (0) as a failure.
+                WriteLong(snapshot.Identity.Hwnd, NativeMethods.GwlExStyle,
+                    snapshot.ExtendedStyle & ~(NativeMethods.WsExAppWindow | NativeMethods.WsExWindowEdge));
                 ChangeParent(snapshot.Identity.Hwnd, host);
                 if (NativeMethods.GetParent(snapshot.Identity.Hwnd) != host)
                     throw new InvalidOperationException("SetParent 后父窗口校验失败。");
@@ -289,12 +292,18 @@ namespace ExplorerTabs.Core
             {
                 RequireMatch(snapshot.Identity);
                 TraceState("restore.before", snapshot, true);
+                bool parentlessChild = false;
                 if (snapshot.Mode == HostingMode.Embedded)
                 {
                     long currentStyle = ReadLong(snapshot.Identity.Hwnd, NativeMethods.GwlStyle);
                     long currentParent = (currentStyle & NativeMethods.WsChild) != 0
                         ? NativeMethods.GetParent(snapshot.Identity.Hwnd).ToInt64() : 0;
-                    if (currentParent != snapshot.Parent && currentParent != snapshot.HostHandle)
+                    // Attach writes WS_CHILD before SetParent; Windows reports the desktop as the
+                    // parent of a WS_CHILD window that has no parent yet. That partial attach is
+                    // not another container and must stay recoverable.
+                    parentlessChild = snapshot.Parent == 0 && (currentStyle & NativeMethods.WsChild) != 0 &&
+                        currentParent == NativeMethods.GetDesktopWindow().ToInt64();
+                    if (!parentlessChild && currentParent != snapshot.Parent && currentParent != snapshot.HostHandle)
                         throw new InvalidOperationException("窗口已属于其他容器，拒绝自动恢复。");
                 }
                 stage = "hide";
@@ -307,7 +316,8 @@ namespace ExplorerTabs.Core
                     stage = "parent";
                     phaseClock.Restart();
                     RequireMatch(snapshot.Identity);
-                    ChangeParent(snapshot.Identity.Hwnd, new IntPtr(snapshot.Parent));
+                    if (!parentlessChild)
+                        ChangeParent(snapshot.Identity.Hwnd, new IntPtr(snapshot.Parent));
                     TraceRestorePhase(snapshot, stage, phaseClock);
                     TraceState("restore.parent", snapshot);
                     stage = "styles-hidden";
@@ -549,7 +559,17 @@ namespace ExplorerTabs.Core
             NativeMethods.SetLastError(0);
             var previous = NativeMethods.SetWindowLongPtr(hwnd, index, new IntPtr(value));
             int error = Marshal.GetLastWin32Error();
-            if (previous == IntPtr.Zero && error != 0) throw new Win32Exception(error, "SetWindowLongPtr");
+            if (previous == IntPtr.Zero && error != 0)
+            {
+                // A zero previous style/ex-style is legitimate (child windows have no
+                // WS_EX_WINDOWEDGE, and some top-level windows have no extended style), so a
+                // stale last-error must not turn a successful write into a failure. Verify the
+                // stored value before reporting an error.
+                NativeMethods.SetLastError(0);
+                long actual = NativeMethods.GetWindowLongPtr(hwnd, index).ToInt64() & 0xFFFFFFFFL;
+                if (actual == (value & 0xFFFFFFFFL)) return;
+                throw new Win32Exception(error, "SetWindowLongPtr");
+            }
         }
         private static void ChangeParent(IntPtr hwnd, IntPtr parent)
         {

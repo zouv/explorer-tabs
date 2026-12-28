@@ -1114,6 +1114,44 @@ namespace ExplorerTabs.Tests
                     finally { minHost.DetachAll(); }
                 }
 
+                using (var partialWindow = Synthetic("Partial attach"))
+                using (var foreignContainer = Synthetic("Foreign container"))
+                {
+                    var identity = NativeWindowApi.Inspect(partialWindow.Handle);
+                    var saved = api.Capture(identity);
+                    saved.Mode = HostingMode.Embedded;
+                    saved.HostHandle = hostHwnd.ToInt64();
+                    long childStyle = (saved.Style & ~(0x80000000L | 0x00C00000L | 0x00040000L |
+                        0x00020000L | 0x00010000L | 0x00080000L | 0x20000000L | 0x01000000L | 0x10000000L)) |
+                        0x40000000L | 0x04000000L;
+                    // Reproduce Attach failing after WS_CHILD was written but before SetParent.
+                    TestSetWindowLongPtr(identity.Hwnd, -16, new IntPtr(childStyle));
+                    Check(api.Capture(identity).Parent == TestGetDesktopWindow().ToInt64(),
+                        "WS_CHILD without SetParent reports the desktop as parent");
+                    api.Restore(saved);
+                    var recovered = api.Capture(identity);
+                    Check(recovered.Parent == saved.Parent && recovered.Style == saved.Style &&
+                        recovered.ExtendedStyle == saved.ExtendedStyle && recovered.WasVisible == saved.WasVisible,
+                        "restore recovers a partial attach that failed before SetParent");
+
+                    // A real second container must still be refused.
+                    TestSetWindowLongPtr(identity.Hwnd, -16, new IntPtr(childStyle));
+                    TestSetParent(identity.Hwnd, foreignContainer.Handle);
+                    Check(api.Capture(identity).Parent == foreignContainer.Handle.ToInt64(),
+                        "foreign container setup parents the synthetic window");
+                    try
+                    {
+                        Check(Throws(() => api.Restore(saved)).Message.Contains("其他容器"),
+                            "restore still refuses a window owned by another container");
+                    }
+                    finally
+                    {
+                        // These are this test's own synthetic windows; undo the setup before disposal.
+                        TestSetParent(identity.Hwnd, IntPtr.Zero);
+                        TestSetWindowLongPtr(identity.Hwnd, -16, new IntPtr(saved.Style));
+                    }
+                }
+
                 using (var child = new Panel { Dock = DockStyle.Left, Width = 100 })
                 {
                     firstWindow.Controls.Add(child);
@@ -1371,6 +1409,12 @@ namespace ExplorerTabs.Tests
         private static extern bool SetWindowPlacement(IntPtr hwnd, ref WindowPlacement placement);
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr TestSetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+        [DllImport("user32.dll", EntryPoint = "SetParent", SetLastError = true)]
+        private static extern IntPtr TestSetParent(IntPtr hwnd, IntPtr parent);
+        [DllImport("user32.dll", EntryPoint = "GetDesktopWindow")]
+        private static extern IntPtr TestGetDesktopWindow();
         [DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
         [DllImport("user32.dll")] private static extern int GetWindowRgn(IntPtr hwnd, IntPtr region);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr handle);

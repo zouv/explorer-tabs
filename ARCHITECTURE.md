@@ -117,6 +117,7 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | NativeWindowApi.ValidateAttach / AllowDpiMismatch | 嵌入前读取 host/target DPI context 与 `GetDpiForWindow`；context 不可读、反向 mismatch、或有效 DPI 不等时抛含双方 context/DPI 的错误；仅低 awareness → PerMonitor/PMv2 且有效 DPI 相等时允许并记录 `attach.dpi-mismatch`；Grouped 不检查 |
 | NativeWindowApi.MatchThreadDpiToExplorer / PreferredThreadDpiContext | 仅在创建任何 WinForms HWND 前调用；只采纳 PerMonitorV2（其次 PerMonitor）候选，使用伪句柄 -4/-3；无 per-monitor 候选时保留 manifest 的 PerMonitorV2，绝不降级为 Unaware/System |
 | NativeWindowApi.ChangeParent | 跨进程 SetParent 以实际 `GetParent` 复核，避免把成功调用留下的非零 last-error 误判为失败；不改变恢复日志与身份校验 |
+| NativeWindowApi.Attach / Restore / WriteLong | Attach 在写 `WS_CHILD` 后不再请求子窗口无效的 `WS_EX_WINDOWEDGE`（只清 `WS_EX_APPWINDOW` / `WS_EX_WINDOWEDGE`）；`WriteLong` 在返回旧值 0 且 last-error 非零时回读确认，避免把合法零旧样式误判失败。Restore 将“已写 `WS_CHILD` 但尚未 `SetParent`（`GetParent` 返回桌面窗口）”视为部分接管并恢复顶层样式，不把桌面当其他容器；真实其他父窗口仍拒绝自动恢复 |
 | MainForm.CanPresentExplorer / HostController.Activate | 不可见 / 最小化 / 模态 / 退出状态不呈现 Explorer；visible=false 的激活与失败回滚均保持隐藏 |
 | MainForm.MenuIdle / CanUseTab / CanCaptureWorkspace / CanOpenWorkspace | 菜单自身 modalDepth 不参与能力判断；Busy / 关闭 / 单飞目录 / 只读 / 容量按动作限制，延后执行再次验证；动态收藏 / 组 / 会话使用深复制目标，不从活库重取 |
 | TabStrip.Render / ShowPendingCreation / CompletePendingCreation / RemovePendingCreation / SetCloseReading / TabButton.PendingSource | 按会话复用控件 / 菜单；占位来源引用控制右侧位置、来源消失退尾，禁用选择 / 关闭 / 菜单 / 拖动；成功原位绑定并清锚点；读取 / 请求关闭期间隐藏 ×；仅真实消失后移除 |

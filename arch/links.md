@@ -9,6 +9,7 @@
 - 跨进程 `SetParent` 在 DPI awareness 不同时（Win10 1703+）会由 Windows 强制把子窗口 awareness 重置为宿主一侧，不是无害的虚拟化；同进程跨 context 则直接失败。因此嵌入白名单仅放行：Explorer 为 Unaware / UnawareGdiScaled / System、宿主为 PerMonitor / PerMonitorV2、且双方 `GetDpiForWindow` 非 0 且相等（开机 rundll32 宿主 + 100% DPI 的现场）。其余 mismatch 与任一 context 读取失败仍拒绝，并在 host.log 记 `attach.dpi-mismatch ... allowed=False`。`MatchThreadDpiToExplorer` 只采纳 PerMonitorV2（其次 PerMonitor）候选，绝不因首个 rundll32 Unaware 窗口把宿主 UI 降级；高 DPI 下同场景仍提示改用顶层分组模式。
 - 目录按 QueryService / QueryActiveShellView / GetWindow 的自己视图匹配；有视图时否决冲突的自动化 HWND。不用公共宿主根、标题、PID 或枚举顺序回退。PIDL 优先，精确匹配的 LocationURL 仅作视图不可用回退。
 - 窗口关闭与分离不同：close 不 Restore、不先删除标签；请求拒绝仍受管。PruneLost 日志失败时可重试但不得恢复已消失目标。未知身份查询错误不当作消失。
+- 嵌入接管/恢复的部分状态：Attach 先写 `WS_CHILD` 再改扩展样式与 `SetParent`；Windows 会把尚未 `SetParent` 的 `WS_CHILD` 窗口的 `GetParent` 报成桌面窗口，并自动剥掉 `WS_EX_WINDOWEDGE`。`SetWindowLongPtr` 返回 0 且 last-error 非零时须回读复核；Restore 必须把这种无父部分接管按顶层快照恢复（跳过 `SetParent`，恢复原样式），但不能放宽到真实其他父容器。
 - recovery.json 保存活窗口原结构；workspace.json 仅普通目录 / 顺序 / 别名 / active index。后者不含 HWND、选中项、滚动或浏览历史，不能替代事故恢复。
 - 启动 `TryClearAllMissing` 对死 owner 的全部记录仅查询完整身份：全不匹配才原子写空副本，永不 Restore / Recover；有匹配 / UNKNOWN 则仍人工确认，写失败不继续启动。线程 / 类名查询返回 0 但 HWND 仍在也属于 UNKNOWN。静默清理成功才传 `ConfigureStartupRecovery`，横条分别显示原窗口数量与保存目录数量，用户点击深复制快照后才重开；无快照不猜目录、关闭记住会话仅引导菜单、暂不打开本次不再弹。
 - 会话捕获是有界串行的 best-effort 时间点集合，不冻结 Explorer 自身导航。任何读取失败 / 标签结构变化都不覆盖旧库，不把部分成功伪装成完整会话。自动保存由 `MarkWorkspaceChanged` 即时标记，下一次 1.5 秒监视 tick（含应用内模态弹窗打开期间）触发首次保存，之后空闲期每 20 秒周期性刷新目录 / 活动索引；关闭中、非 Attached、目录读取进行中跳过本轮，关闭完成后重新标记。
