@@ -1,6 +1,6 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-29；无进行中任务。1.2.0 已提交并完成本地打包（commit 3276db2，尚未推送 / 发布 GitHub Release）；包含部分接管失败修复、“最近打开的窗口…”历史与勾选批量恢复、异常退出 crash.log / running.state 检测与“打开日志文件夹”。
+状态日期：2026-12-29；无进行中任务。1.2.0 待发版：包含部分接管失败修复、“最近打开的窗口…”历史与勾选批量恢复、异常退出 crash.log / running.state 检测与“打开日志文件夹”，以及菜单顺序微调（窗口记录菜单移除日志入口、最近窗口置底；应用菜单退出改名“退出”、关于移至退出组上方）。
 2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译、提交推送并上传到各自最新 Release；explorer-tabs 已完成静默安装 / 卸载验证，其余 4 个待关闭运行中实例后跑一次完整 package 端到端验证。1.0.0 历史发布验证 1224 项断言通过。
 
 

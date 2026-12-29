@@ -175,13 +175,13 @@ namespace ExplorerTabs.Tests
                 typeof(WindowSession).GetProperty("State")!.SetValue(two, SessionState.RecoveryRequired);
                 using (var menu = MakeMenu(form, "CreateAppMenu"))
                 using (var detach = MakeMenu(form, "CreateDetachMenu"))
-                    Check(!MenuItem(menu, "关闭所有标签并退出").Enabled && MenuItem(menu, "退出并保留窗口").Enabled &&
+                    Check(!MenuItem(menu, "退出").Enabled && MenuItem(menu, "退出并保留窗口").Enabled &&
                         MenuItem(detach, "分离所有标签").Enabled, "recovery state offers restore/detach rather than a close-all action that cannot complete");
                 typeof(WindowSession).GetProperty("State")!.SetValue(two, SessionState.Attached);
                 using (var app = MakeMenu(form, "CreateAppMenu"))
                 using (var tray = MakeMenu(form, "CreateTrayMenu"))
                 {
-                    foreach (var text in new[] { "退出并保留窗口", "关闭所有标签并退出" })
+                    foreach (var text in new[] { "退出并保留窗口", "退出" })
                         Check(MenuItem(app, text).ToolTipText == MenuItem(tray, text).ToolTipText && MenuItem(app, text).Enabled == MenuItem(tray, text).Enabled,
                             "app and tray share exact exit consequence and readiness: " + text);
                     SetMenuField(form, "exitPreparing", true); UiCall(form, "PopulateTrayMenu", tray);
@@ -190,8 +190,8 @@ namespace ExplorerTabs.Tests
                 }
                 using (var app = MakeMenu(form, "CreateAppMenu"))
                     Check(app.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).SequenceEqual(
-                        new[] { "设置…", "关于…", "打开日志文件夹", "退出并保留窗口", "关闭所有标签并退出" }),
-                        "app menu keeps settings, about and log folder above the two exit actions at the bottom");
+                        new[] { "设置…", "打开日志文件夹", "关于…", "退出并保留窗口", "退出" }),
+                        "app menu keeps settings and log folder above about directly above the two exit actions");
                 UiField<Stack<WorkspaceTab>>(form, "closedTabs").Push(new WorkspaceTab { Directory = @"C:\Closed" });
                 for (int i = host.Sessions.Count; i < 100; i++) { api.Alive.Add(1000 + i); Add(host, 1000 + i); }
                 using (var menu = MakeMenu(form, "CreateLibraryMenu"))

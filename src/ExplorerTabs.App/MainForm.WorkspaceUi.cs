@@ -149,7 +149,7 @@ namespace ExplorerTabs.App
             retain.Enabled = !closing && !exitPreparing && !disposingUi;
             retain.ToolTipText = "退出 ExplorerTabs；所有标签恢复为独立 Explorer 窗口，窗口目录保持打开；恢复未完成时保留应用。";
             if (!includeClose) return;
-            var close = menu.Items.Add("关闭所有标签并退出", null, (_, __) => QueueMenuAction(RequestExitByClosingSessions));
+            var close = menu.Items.Add("退出", null, (_, __) => QueueMenuAction(RequestExitByClosingSessions));
             close.Enabled = !closing && !exitPreparing && !disposingUi && controller.Sessions.All(s => s.State == SessionState.Attached);
             close.ToolTipText = "关闭所有标签对应的 Explorer 窗口，再退出 ExplorerTabs；窗口未关闭时保留应用。";
             ShowShortcut(close, "Alt+F4");
@@ -433,17 +433,14 @@ namespace ExplorerTabs.App
             reopen.Enabled = MenuIdle && closedTabs.Count > 0 && controller.Sessions.Count < 100;
             reopen.ToolTipText = "按关闭顺序逐个恢复最近的标签窗口目录与名称；最多保留 20 项可恢复记录。";
             ShowShortcut(reopen, ShortcutChord(HostCommand.ReopenTab));
-            var recent = menu.Items.Add("最近打开的窗口…", null, (_, __) => QueueUi(() => { ShowRecentWindowsDialog(); return Task.CompletedTask; }));
-            recent.Enabled = MenuIdle && recentWindows.Entries.Count > 0 && controller.Sessions.Count < 100;
-            recent.ToolTipText = "按最近打开时间倒序列出成功打开过的窗口目录，勾选后批量追加恢复为新标签；最多保留 100 条本地历史。";
             menu.Items.Add(new ToolStripSeparator());
             var clear = menu.Items.Add("清除上次窗口记录", null, (_, __) => QueueMenuAction(ClearSavedSession));
             clear.Enabled = MenuIdle && library.LastSession != null && libraryStore != null;
             clear.ToolTipText = "只清除恢复快照，不关闭标签、不删除收藏或标签组；开启自动保存后，后续标签变化可能再次保存快照。";
             menu.Items.Add(new ToolStripSeparator());
-            var logs = menu.Items.Add("打开日志文件夹", null, (_, __) => QueueMenuAction(OpenLogFolder));
-            logs.Enabled = MenuIdle;
-            logs.ToolTipText = "打开 host.log / crash.log 所在文件夹，便于排查异常退出；不影响任何标签窗口。";
+            var recent = menu.Items.Add("最近打开的窗口…", null, (_, __) => QueueUi(() => { ShowRecentWindowsDialog(); return Task.CompletedTask; }));
+            recent.Enabled = MenuIdle && recentWindows.Entries.Count > 0 && controller.Sessions.Count < 100;
+            recent.ToolTipText = "按最近打开时间倒序列出成功打开过的窗口目录，勾选后批量追加恢复为新标签；最多保留 100 条本地历史。";
             return menu;
         }
         private void RecordTabRecent(WindowSession session, string directory)

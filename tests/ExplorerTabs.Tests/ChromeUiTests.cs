@@ -149,25 +149,25 @@ namespace ExplorerTabs.Tests
                     using (var appMenu = (ContextMenuStrip)UiCall(form, "CreateAppMenu")!)
                     {
                         var appTexts = appMenu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToArray();
-                        Check(appTexts.SequenceEqual(new[] { "设置…", "关于…", "打开日志文件夹", "退出并保留窗口", "关闭所有标签并退出" }),
-                            "app menu reaches settings, about and log folder first, then keeps the two exit actions last");
+                        Check(appTexts.SequenceEqual(new[] { "设置…", "打开日志文件夹", "关于…", "退出并保留窗口", "退出" }),
+                            "app menu keeps settings and log folder first, then about directly above the two exits");
                         var settingsItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "设置…");
                         Check(settingsItem.ShortcutKeyDisplayString == "Ctrl+," && settingsItem.ShowShortcutKeys && !settingsItem.Text.Contains("Ctrl"),
                             "settings shortcut uses the right-aligned shortcut column instead of inline text");
-                        Check(appMenu.Items.Count >= 7 && appMenu.Items[4] is ToolStripSeparator &&
-                            appMenu.Items[appMenu.Items.Count - 3] is ToolStripSeparator &&
+                        Check(appMenu.Items.Count >= 7 && appMenu.Items[1] is ToolStripSeparator && appMenu.Items[3] is ToolStripSeparator &&
+                            appMenu.Items[appMenu.Items.Count - 3] is ToolStripMenuItem aboutItem && aboutItem.Text == "关于…" &&
                             appMenu.Items[appMenu.Items.Count - 2] is ToolStripMenuItem retainExit && retainExit.Text == "退出并保留窗口" &&
-                            appMenu.Items[appMenu.Items.Count - 1] is ToolStripMenuItem closeExit && closeExit.Text == "关闭所有标签并退出",
-                            "about / log folder are separated from the exit actions in their own bottom group");
+                            appMenu.Items[appMenu.Items.Count - 1] is ToolStripMenuItem closeExit && closeExit.Text == "退出",
+                            "about sits directly above the two exit actions in their bottom group");
                         Check(!appTexts.Any(t => t.Contains("移动") || t.Contains("大小") || t.Contains("最小化") || t.Contains("最大化")),
                             "app menu no longer duplicates window layout commands");
                         var restoreItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "退出并保留窗口");
                         Check(restoreItem.ToolTipText.Contains("独立 Explorer 窗口"),
                             "restore-and-exit menu item explains that windows stay open");
-                        var closeItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "关闭所有标签并退出");
+                        var closeItem = appMenu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "退出");
                         Check(closeItem.ShortcutKeyDisplayString == "Alt+F4" && closeItem.ToolTipText.Contains("关闭所有标签对应的 Explorer 窗口") &&
                             closeItem.ShowShortcutKeys && !closeItem.Text.Contains("Alt+F4"),
-                            "app menu close advertises Alt+F4 in the right-aligned shortcut column and explains the close-all behaviour");
+                            "app menu exit advertises Alt+F4 in the right-aligned shortcut column and explains the close-all behaviour");
                     }
                 }
                 var aboutType = Assembly.Load("ExplorerTabs").GetType("ExplorerTabs.App.AboutDialog", true)!;

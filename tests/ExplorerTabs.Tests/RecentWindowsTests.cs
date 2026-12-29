@@ -160,8 +160,10 @@ namespace ExplorerTabs.Tests
             {
                 MainType.GetMethod("ConfigureRecentWindows")!.Invoke(form, new object?[] { recentStore, new RecentWindowHistory() });
                 using (var menu = MakeMenu(form, "CreateSessionMenu"))
-                    Check(!MenuItem(menu, "最近打开的窗口…").Enabled && MenuItem(menu, "打开日志文件夹").Enabled,
-                        "recent windows menu is disabled until a window was recorded while log-folder access stays available");
+                    Check(!MenuItem(menu, "最近打开的窗口…").Enabled &&
+                        !menu.Items.OfType<ToolStripMenuItem>().Any(i => i.Text == "打开日志文件夹") &&
+                        menu.Items.OfType<ToolStripMenuItem>().Last().Text == "最近打开的窗口…",
+                        "recent windows menu is disabled until a window was recorded and sits at the bottom without a log-folder item");
                 PumpTask(WorkspaceTask(form, "CreateTabAsync", new object?[] { null }));
                 service.Paths[5] = new AppSettings().NewTabDirectory;
                 Check(recentStore.Value.Entries.Count == 1 &&
