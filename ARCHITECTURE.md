@@ -28,12 +28,14 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 |---|---|
 | src/ExplorerTabs.Core/ProductIdentity.cs | 产品名 ExplorerTabs；集中旧数据目录、跨版本单实例身份与二次启动唤出事件名，不执行迁移 |
 | tests/ExplorerTabs.Tests/BrandingTests.cs、Fixtures/v0.6.1/ | 旧程序集生成的合成 JSON，字节级重序列化、改名元数据 / 资源与独立测试用户互斥 |
-| src/ExplorerTabs.App/Program.cs | 单实例（二次启动经 per-user 命名事件 + 注册消息 + 直接前台唤出）/ DPI / 事故恢复，独立读取 settings.json 与 workspace.json；坏库禁用持久化 |
+| src/ExplorerTabs.App/Program.cs | 单实例（二次启动经 per-user 命名事件 + 注册消息 + 直接前台唤出）/ DPI / 事故恢复，独立读取 settings.json、workspace.json 与 recent-windows.json；坏库禁用持久化；`AppDomain` / 后台任务异常写 host.log 与 crash.log（含 host.log 尾部），running.state 运行标记识别上次异常退出并在启动时提示 |
+| src/ExplorerTabs.Core/RecentWindows.cs | 最近打开的窗口历史：`RecentWindowEntry` / `RecentWindowHistory`（按目录忽略大小写去重、MRU 置顶、保留别名、最多 100 条、校验）与原子 `recent-windows.json` 存储（256 KB 上限）；不依赖会话快照 |
 | src/ExplorerTabs.App/MainForm.Chrome.cs | 无独立标题栏、原生 thick frame（薄 DWM 边框 + 不可见缩放边距）、顶部边框并入客户区并用同色带上报缩放 / 最大化工作区、标签栏 / 工具栏空白拖动、窗口按钮（关闭按托盘偏好隐藏或退出）、SC_CLOSE 拦截、托管应用菜单与图标资源 |
 | src/ExplorerTabs.App/ModernControls.cs | GDI+ 矢量图标、图标 / 文字按钮、菜单配色、SidebarButton / ThemedCheckBox / FieldHost / PresetButton、DialogStyle / DialogTitleBar 无边框弹窗、同一 GraphicsPath 生成的外 / 内圆角、实色 1px 边框环、欢迎页 ResizeRedraw、PendingCreationPanel 等待转圈（可选停止 / 结果按钮、两行提示）；不依赖 SVG 运行库 |
 | src/ExplorerTabs.App/AboutDialog.cs | 应用介绍：嵌入图标、程序集版本、作者 @zouv、简短说明与关闭按钮；沿用 ShellDialog 边框 / 圆角 |
 | src/ExplorerTabs.App/MainForm.cs | 接管、激活、分离、创建、轮询、模态范围与 UI 状态同步；新建立即显示等待页并在失败 / 取消时恢复原活动窗口；在右侧新建只按锚点插入、使用默认目录而不复制来源；退出并保留窗口成功后清除已保存会话；标签右键“标记快捷键”与 Ctrl+数字定位（标记为宿主内存态，关闭标签即消失） |
-| src/ExplorerTabs.App/MainForm.WorkspaceUi.cs | 工具栏 / 加入 / 分离 / 收藏 / 窗口记录菜单、共享能力判断 / 退出项 / 动态标题；“加入全部窗口”批量加入、快照直接打开、管理入口；菜单所有权 / 延后释放模态 scope、失效原窗口 / 显式重开窗口记录单行横条（文字左、按钮靠右）与 QueueUi；恢复进度 / 等待重试 / 停止 / 结果在内容区等待页 |
+| src/ExplorerTabs.App/MainForm.WorkspaceUi.cs | 工具栏 / 加入 / 分离 / 收藏 / 窗口记录菜单、共享能力判断 / 退出项 / 动态标题；“加入全部窗口”批量加入、快照直接打开、管理入口；菜单所有权 / 延后释放模态 scope、失效原窗口 / 显式重开窗口记录单行横条（文字左、按钮靠右）与 QueueUi；恢复进度 / 等待重试 / 停止 / 结果在内容区等待页；记录最近打开窗口（创建 / 恢复 / 目录读取去重写入）、“最近打开的窗口…”弹窗入口与“打开日志文件夹” |
+| src/ExplorerTabs.App/RecentWindowsDialog.cs | 最近打开的窗口弹窗：按最近打开时间倒序显示别名 / 目录 / 时间，ListView 复选、全选 / 全不选、剩余 100 标签容量限制与提示，只返回勾选的目录记录，不直接操作 Explorer |
 | src/ExplorerTabs.App/LibraryManagerDialog.cs、DirectoryInputDialog.cs | “管理收藏与标签组”：收藏窗口目录 / 标签组两页，两类列表与组内窗口目录支持拖拽排序（库顺序即菜单顺序）；标签组右侧行尾 × 删除组内标签（保持 1–100 与 ActiveIndex 合法，删除列必须存在子项才触发 DrawSubItem）；“收藏窗口目录…”与“添加 / 编辑窗口目录”先弹 DirectoryInputDialog（手输绝对路径、系统选择器或从当前标签窗口目录选择）；修改留在私有副本，保存或打开时由宿主统一校验持久化，取消丢弃 |
 | src/ExplorerTabs.App/MenuDismissMonitor.cs | 托管菜单打开期间安装 WH_MOUSE_LL 只读取点击坐标；点击菜单 / 子菜单外（含嵌入 Explorer）关闭菜单，不吞事件；非可见 probe 菜单不安装，失败降级为标准关闭 |
 | src/ExplorerTabs.App/MainForm.WorkspacePersistence.cs | 按标签数预算的有界串行目录捕获、完整会话保存、串行显式恢复（Shell 未就绪时可见等待与退避重试、可停止）、自动保存静默（结构 / 标题变化经 MarkWorkspaceChanged 在下一监视 tick 触发，空闲期每 20 秒周期刷新；弹窗打开时仍允许自动保存；关闭中 / 非 Attached / 读取中跳过）、退出独立 30 秒上限 |
@@ -101,7 +103,9 @@ C# / WinForms / net48 / x64，无第三方 NuGet。每个标签对应常驻真�
 | IExplorerCreationBackend.IsAt / ShellViewReference.CurrentFolderIs | 虚拟目标创建后用当前视图 PIDL 与目标 PIDL 的 `ILIsEqual` 精确匹配；文件系统目标继续用 LocationURL 比对 |
 | HostShortcutPolicy.Handle | 物理 down/up 配对，repeat 不重触发，注入不消费；scope / create / switch / active 权限限制 |
 | MainForm.managedMenuCleanups / closedManagedMenus / disposingUi | 临时与持久标签菜单归宿主所有；Closed 下一 UI turn 释放 scope，临时菜单另 Dispose；持久标签菜单随按钮移除或宿主销毁才 Dispose，不执行迟到命令 / 恢复可见性 |
-| MainForm.ShowManagedMenuAtScreenPoint / CreateAppMenu / CreateAddWindowsMenu / AddExitMenuItems | 与锚点菜单共用模态 / 延后释放；关闭标签窗口与分离保留窗口明确区分；应用 / 托盘共用退出状态；加入候选仍按 Handle 去重并走身份校验，仅显示标题与动作 Tooltip |
+| MainForm.ShowManagedMenuAtScreenPoint / CreateAppMenu / CreateAddWindowsMenu / AddExitMenuItems | 与锚点菜单共用模态 / 延后释放；关闭标签窗口与分离保留窗口明确区分；应用 / 托盘共用退出状态；加入候选仍按 Handle 去重并走身份校验，仅显示标题与动作 Tooltip；应用菜单含“设置… / 关于… / 打开日志文件夹”，退出项独立置底 |
+| RecentWindowHistory.Record / RecentWindowStore / MainForm.ConfigureRecentWindows / RecordTabRecent / RecentWindowsDialog | 成功打开或读到目录时按目录去重置顶（保留已有别名、忽略大小写），最多 100 条、256 KB 原子写；创建标签、恢复窗口、目录读取与导航后目录变化时记录，独立于 LastSession / workspace.json（采集失败仍可保留历史）；弹窗按时间倒序勾选并受当前剩余 100 标签容量限制，确认后组装 SavedWorkspace 走 OpenWorkspaceAsync 追加 |
+| Program.AttachCrashHandlers / WriteCrashReport / CheckPreviousRunAbnormal / running.state | `AppDomain.UnhandledException` 与已处理的 UI 异常写 crash.log（含 host.log 尾部 80 行）并 Flush(true)，后台任务异常记 host.log；启动写 PID / 启动 ticks 标记、正常退出删除；下次启动发现旧进程不在或启动时间不匹配时视为上次异常退出并提示用户查看日志与最近窗口历史 |
 | LibraryManagerDialog | 接收 WorkspaceLibrary 私有副本与当前标签窗口目录快照（TabDirectoryChoice），Dirty 标记未提交编辑；收藏 / 标签组列表拖拽排序直接改变库顺序（收藏 / 标签组菜单同步）；标签组页右侧编辑组内标签（目录 / 别名 / 拖拽顺序 / 行尾 × 删除）并同步 ActiveIndex，始终保留 1–100 个；组内目录列表仅最后删除列自绘，其余子项走 DrawDefault（选中文字 / 焦点由原生绘制，避免自绘覆盖文字）；“收藏窗口目录…”与“添加 / 编辑窗口目录”先弹 DirectoryInputDialog（手输 / 浏览 / 当前标签）；保存或打开均返回 Result，打开同时返回 FavoriteToOpen / GroupToOpen；宿主先提交 Dirty 修改再排队打开，取消丢弃；弹窗不写盘、不操作 Explorer |
 | DirectoryInputDialog | 窗口目录输入弹窗：手输绝对路径、打开系统文件夹选择器，或从宿主传入的当前标签窗口目录下拉选择；确定时 FolderTarget.Normalize 并校验目录存在（“此电脑”token 除外），失败留在弹窗内显示原因；不打开 Explorer、不写盘 |
 | MenuDismissMonitor.Register / Unregister / IsInsideMenuTree | 仅可见托管菜单注册；WH_MOUSE_LL 只读取左 / 右键按下坐标，不做系统改动、不吞输入；菜单及可见子菜单内的点击放行，其余点击排队关闭对应菜单；钩子安装失败只记录并降级；Dispose 兜底卸载 |

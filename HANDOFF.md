@@ -1,12 +1,12 @@
 # 会话接力 · ExplorerTabs
 
-状态日期：2026-12-28；无进行中任务。1.1.2 已发布（当前正式版本）；源码 `[未发布]` 修复了部分接管失败后标签“既无法激活也无法分离”的问题（`NativeWindowApi.Attach / Restore / WriteLong`）。
+状态日期：2026-12-29；无进行中任务。1.2.0 已准备发布，包含：部分接管失败后标签“既无法激活也无法分离”的修复；“最近打开的窗口…”历史与勾选批量恢复；异常退出 `crash.log` / `running.state` 检测与“打开日志文件夹”。
 2026-12-12 调整发布形态：新增 Inno Setup 6 per-user `setup.exe`（安装到 `%LOCALAPPDATA%\Programs\<App>`，无需管理员），与免安装 zip 一并发布；debug zip 仍仅本地排障。5 个纯 .NET 仓库（explorer-tabs、app-tabs、desk-pins、desk-snip、scope-find）安装器已编译、提交推送并上传到各自最新 Release；explorer-tabs 已完成静默安装 / 卸载验证，其余 4 个待关闭运行中实例后跑一次完整 package 端到端验证。1.0.0 历史发布验证 1224 项断言通过。
 
 
 源码根 D:/Git/zgithub/explorer-tabs；分支 main；origin https://github.com/zouv/explorer-tabs；正式入口 `dist/release/unpack/ExplorerTabs.exe`（1.1.2）；Release https://github.com/zouv/explorer-tabs/releases/tag/v1.1.2（标签 `v1.1.2` 指向 113a7d5，上一正式版 v1.1.1 历史保留）。
 
-最后验证：2026-12-28 完整 `sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke` 通过（核心 563、原生 67、跨进程 17、标签 UI 40、创建 UI 42、工作区 481、隔离打包 9，合计 1219），构建零警告 / 零错误；原生 smoke 新增“WS_CHILD 无父部分接管可恢复 / 真实其他容器仍拒绝”回归（原生 63→67）。此前 2026-12-26 验证记录：恢复提示单行横条在最小宽度及 100% / 125% / 150% 缩放下有布局断言。已移除主窗口底部状态栏与“保存诊断…”按钮，需用户处理的问题（全局快捷键注册失败 / 退出超时等）改为弹窗提示。1.1.2 发布资产（unpack.zip + setup.exe + SHA256SUMS.txt）远端 digest 与本地 SHA-256 匹配（release 22db9c1b…，setup 891ac8d6…）。
+最后验证：2026-12-28 完整 `sh manager.sh test --native-smoke --cross-process-smoke --tab-ui-smoke --creation-ui-smoke --workspace-ui-smoke` 通过（核心 576、原生 67、跨进程 17、标签 UI 40、创建 UI 42、工作区 497、隔离打包 9，合计 1248），构建零警告 / 零错误；新增部分接管恢复、最近窗口历史/弹窗批量恢复、异常退出标记与 crash.log 回归。此前 2026-12-26 验证记录：恢复提示单行横条在最小宽度及 100% / 125% / 150% 缩放下有布局断言。已移除主窗口底部状态栏与“保存诊断…”按钮，需用户处理的问题（全局快捷键注册失败 / 退出超时等）改为弹窗提示。1.1.2 发布资产（unpack.zip + setup.exe + SHA256SUMS.txt）远端 digest 与本地 SHA-256 匹配（release 22db9c1b…，setup 891ac8d6…）。
 
 ## 待用户反馈（直接在对话询问，不写人工回归文档）
 - 2026-12-11 Ctrl+数字标记：① 右键标签“标记快捷键”的 1–9 / 0 二级菜单：当前数字、其他标签已用数字（“其他标签”）与“移除标记”是否清楚；② 页签文件夹图标中心的同色数字是否清晰、不挤压标题；③ Ctrl+1–9 / Ctrl+0 是否跳到对应标记，未标记数字是否不跳转；④ 关闭被标记标签后文件夹数字与 Ctrl 定位是否自动消失。
@@ -20,23 +20,6 @@
 - 2026-11-13 本轮 7 项：① 标签右键菜单出现“在右侧新建”，应在该标签右侧打开设置默认目录的新标签且不复制目录；② 关闭活动标签应立即切到左邻（无左邻切右邻），不再等待 Explorer 关闭确认；③ “关闭标签”为普通文字色；④ 菜单备注（快捷键、“追加”等）在右侧列对齐；⑤ 收藏菜单标签组项显示“追加「名称（N标签）」”并直接追加，保存标签组默认名为“我的标签组”；⑥ 应用内弹窗打开且切到后台时，按全局快捷键应把主窗口和弹窗带回前台；⑦ 工具栏空白 / 分隔线按住可拖动窗口，标签栏被占满时也能拖动。
 - 2026-11-11 0.12.0 四项仍待实机复验：退出并保留窗口后重开不再提示旧会话；“加入全部窗口”；`+` / Ctrl+T 等待页与失败恢复；托管 Explorer 内 F2 重命名 Ctrl+A 全选。
 - 更早版本的菜单 / 弹窗 / DPI / 托盘 / 打包确认等观感项若仍有问题，直接在对话反馈，不新增人工回归文档。
-
-## 本轮关键改动位置
-- Ctrl+数字标记（2026-12-11）：`HostShortcutCatalog.Name`（Tab1–9 / LastTab → “跳到标记 N”）、`MainForm.ExecuteCommandAsync` 的数字槽位映射、`MainForm.SelectMarkedTab`、`HostController.SetMark`、`WindowSession.MarkSlot`、`PopulateTabMenu` 的“标记快捷键”二级菜单（实际绑定 / 当前 / 其他标签）；`TabStrip.TabButton.OnPaint` 的文件夹中心深色数字与 `TooltipFor`。
-- 二次启动前台激活（2026-12-11）：`Program.TryActivateRunningInstance / TryPostActivationMessage / FindRunningHostWindow`、`MainForm.WndProc` 的 `NativeWindowApi.ActivationMessage` 分支、`MainForm.ShowFromSecondInstance`（先直接 `ActivateHostWindow`）、`NativeWindowApi.ActivateHostWindow / ActivationMessage / PostActivationMessage`；`AppLog` 多进程写日志短暂重试。
-- 设置排版 / 应用菜单 / 托盘 / 二次启动（2026-12-11）：`SettingsDialog.BuildPages` 的 `PageTitle / PageSubtitle / SectionHeader / Hint / FormRow(fieldWidth)` 与页脚分隔线；预设按钮改用 `SetDirectory`（“此电脑”）；`MainForm.CreateAppMenu` 将关于移到退出项之前、`AddExitMenuItems` 保持退出组置底；`MainForm.RequestUserClose / WndProc(WM_SYSCOMMAND SC_CLOSE) / HideHostToTray / SyncTrayIcon / ShowFromSecondInstance`、`SettingsDialog` 的“隐藏到系统托盘”与说明、`Program.TryActivateRunningInstance`（`AllowSetForegroundWindow` + Shown ack）、`ProductIdentity.GetShowEventName / GetShownEventName`。
-- 管理收藏与标签组（2026-12-01）：`LibraryManagerDialog` 的 `EnableReorder / MoveFavorite / MoveGroup / MoveGroupTab / DeleteColumnIndexAt / DrawGroupTabDelete / RemoveGroupTabAt`（删除列必须有空子项；普通列走 `DrawDefault`）；`DirectoryInputDialog`（手输 / 浏览 / `tabChoices` 当前标签下拉 + FolderTarget 规范化 + 存在校验）；`MainForm.ShowLibraryManagerAsync / ReadOpenTabDirectoriesAsync`；`MainForm.CreateLibraryMenu` 管理提示文案。
-- 最小化恢复增高：`MainForm.Resize` → `TrackWindowStateForRestore` → `ApplyNormalPlacementAfterRestore`（直接 SetWindowPos 到 `WindowPlacementTracker.NormalBounds`）；`CaptureWindowPlacement` 在校正期间跳过瞬态尺寸。
-- 菜单外部点击关闭：`MenuDismissMonitor`（WH_MOUSE_LL，仅可见菜单注册）→ `MainForm.RegisterMenuLifetime` 的 Opened/Closed/Disposed；关闭入口 `MainForm.DismissMenusOutside`（菜单 / 子菜单矩形外 `Close(AppClicked)`，不吞点击）。
-- 标签组内容编辑：`LibraryManagerDialog` 的 `BuildGroupsPage / RefreshGroupTabs / UpdateGroupTabButtons / AddGroupTab / ChangeSelectedGroupTabDirectory / RenameSelectedGroupTab / MoveSelectedGroupTab / RemoveSelectedGroupTab`，维护 1–100 与 ActiveIndex。
-- 恢复等待 / 重试：`MainForm.OpenWorkspaceAsync` → `CreateRestoredTabAsync` / `WaitForShellIdleAsync`；分类与退避 `WorkspaceRestorePolicy.IsRetryable / RetryDelay / Describe`；目录不可用 `ExplorerDirectoryUnavailableException`；状态与停在内容区 `PendingCreationPanel`（`BeginRestoreView / ShowRestoreProgress / ShowRestoreWaiting / ShowRestoreBusy / ShowRestoreResult / StopWorkspaceRestore`），停止 / 未打开保留结果页与关闭按钮。
-- 测试：`WorkspaceTests` 策略分类；`WorkspaceUiTests.RestoreRetryUiTests`（瞬时失败重试、等待期间停止、永久失败继续）；`WorkspaceService.CreateFailures` fake 注入、`RestoreRetryDelay` 测试注入。
-- 标签右键“在右侧新建”：`MainForm.PopulateTabMenu` → `QueueCreateAtRightFromMenu` → `CreateTabAtRightAsync` / `CreateTabCoreAsync(source, insertAfter)`；`AttachCreatedCore` 只按锚点插入，默认目录来自设置，不复制来源。
-- 关闭立即切换：`MainForm.Commands.CloseTabAsync` 在目录读取和 `RequestClose` 之前调用 `TabManagementPolicy.CloseSuccessor` + `controller.Activate`，仍保留关闭中标签与恢复日志直到身份消失。
-- 菜单备注：`MainForm.WorkspaceUi.ShowShortcut / ShowNote` 统一使用 `ShortcutKeyDisplayString` 右侧列；“恢复上次会话”改为文字 + 备注“追加”；组项为“追加「名称（N标签）」”。
-- 保存标签组默认名：`MainForm.WorkspacePersistence.SaveGroupAsync` → `AskName("保存当前标签组", "我的标签组")`。
-- 全局快捷键 + 模态弹窗：`MainForm.Chrome.WndProc` 不再因 `modalDepth > 0` 丢弃 WM_HOTKEY；`MainForm.GlobalHotkey.ToggleHostVisibility` 在模态时只允许 `ShowHost`；`ShowHostFromHotkey` 同时激活 `OwnedForms` 中的可见弹窗。
-- 工具栏拖动：`MainForm.WorkspaceUi.InitializeWorkspaceUi` 给左右工具栏与 `ToolbarDivider` 挂 `ChromeMouseDown`；空白左键按住拖动窗口、双击最大化 / 还原、右键打开应用菜单。
 
 ## 已确认的取舍：模态弹窗期间不切后台
 - 实测（`.runtime/probe` 探针）：宿主 `WindowState = Minimized` 时 Windows 会隐藏 owned 弹窗，WinForms 的 `ShowDialog` 因弹窗不可见而提前返回（`DialogResult=Cancel`）；只 `Hide()` 宿主则弹窗仍留在桌面，成为孤儿窗口。

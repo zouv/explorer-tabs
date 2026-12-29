@@ -198,7 +198,8 @@ namespace ExplorerTabs.App
                 if (closing || IsDisposed) return;
                 if (SelectedMode != requestedMode) throw new InvalidOperationException("挂载模式已改变，新建窗口保持独立。");
                 log.Write($"Create Shell ready; elapsedMs={elapsed.ElapsedMilliseconds}");
-                AttachCreatedCore(result, requestedMode, insertAfter);
+                var session = AttachCreatedCore(result, requestedMode, insertAfter);
+                RecordTabRecent(session, result.Directory);
                 attached = true; pendingView.End();
                 log.Write($"Create attach/activate/UI ready; elapsedMs={elapsed.ElapsedMilliseconds}");
                 log.Write($"Create attached HWND=0x{result.Identity.Handle:X}; directory={result.Directory}");
@@ -236,10 +237,10 @@ namespace ExplorerTabs.App
             catch (Exception error) { log.Write("Could not restore the previous tab after creation stopped", error); }
         }
 
-        private void AttachCreated(CreatedExplorer result, HostingMode requestedMode) =>
+        private WindowSession AttachCreated(CreatedExplorer result, HostingMode requestedMode) =>
             AttachCreatedCore(result, requestedMode, null);
 
-        private void AttachCreatedCore(CreatedExplorer result, HostingMode requestedMode, WindowSession? insertAfter)
+        private WindowSession AttachCreatedCore(CreatedExplorer result, HostingMode requestedMode, WindowSession? insertAfter)
         {
             var elapsed = Stopwatch.StartNew();
             WindowSession session;
@@ -264,6 +265,7 @@ namespace ExplorerTabs.App
             if (anchorIndex >= 0) controller.MoveTab(session, anchorIndex + 1);
             if (creationRequestId.HasValue) tabs.CompletePendingCreation(creationRequestId.Value, session);
             RefreshTabs(); tabs.Reveal(session);
+            return session;
         }
 
         private void SetCreationControls(bool pending)

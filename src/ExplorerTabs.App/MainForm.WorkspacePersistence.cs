@@ -21,7 +21,7 @@ namespace ExplorerTabs.App
             else if (!directoryCache.TryGetValue(session, out path!)) throw new InvalidOperationException("窗口目录读取服务不可用。");
             token.ThrowIfCancellationRequested();
             if (!controller.Sessions.Contains(session) || session.State != SessionState.Attached) throw new InvalidOperationException("源标签已失效。");
-            path = FolderTarget.Normalize(path); directoryCache[session] = path; return path;
+            path = FolderTarget.Normalize(path); directoryCache[session] = path; RecordTabRecent(session, path); return path;
         }
         private async Task<SavedWorkspace?> CaptureWorkspaceAsync(CancellationToken token)
         {
@@ -198,8 +198,9 @@ namespace ExplorerTabs.App
                     while (modalDepth > 0 || tabs.IsInteracting) await Task.Delay(50, item.Token); item.Token.ThrowIfCancellationRequested();
                 }
                 operationToken.ThrowIfCancellationRequested(); if (closing || IsDisposed || exitPreparing) return null;
-                AttachCreated(result, SelectedMode); var session = controller.Active!;
+                var session = AttachCreated(result, SelectedMode);
                 if (entry.Alias != null) controller.ApplyWorkspaceAlias(session, entry.Alias);
+                RecordTabRecent(session, entry.Directory);
                 return session;
             }
             finally { result?.Dispose(); }

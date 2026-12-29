@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,10 @@ namespace ExplorerTabs.App
         private FlowLayoutPanel? commandToolbarRight;
         private IWorkspaceLibraryStore? libraryStore;
         private WorkspaceLibrary library = new WorkspaceLibrary();
+        private IRecentWindowStore? recentWindowStore;
+        private RecentWindowHistory recentWindows = new RecentWindowHistory();
+        private readonly Dictionary<WindowSession, string> recentRecorded = new Dictionary<WindowSession, string>();
+        private bool recentSaveFailureLogged;
         private readonly Dictionary<WindowSession, string> directoryCache = new Dictionary<WindowSession, string>();
         internal Func<IReadOnlyList<WindowIdentity>> ExplorerDiscovery { get; set; } = NativeWindowApi.DiscoverExplorers;
         private readonly Dictionary<WindowSession, WorkspaceTab> pendingClosed = new Dictionary<WindowSession, WorkspaceTab>();
@@ -47,6 +52,8 @@ namespace ExplorerTabs.App
         private IExplorerDirectoryService? DirectoryReader => explorerTabs as IExplorerDirectoryService;
         public void ConfigureLibrary(IWorkspaceLibraryStore? store, WorkspaceLibrary value)
         { WorkspaceLibrary.Validate(value); libraryStore = store; library = value.Copy(); ShowSessionOffer(); }
+        public void ConfigureRecentWindows(IRecentWindowStore? store, RecentWindowHistory value)
+        { RecentWindowHistory.Validate(value); recentWindowStore = store; recentWindows = value.Copy(); }
         public void ConfigureStartupRecovery(int missingWindows)
         {
             if (missingWindows < 1 || missingWindows > 100) throw new ArgumentOutOfRangeException(nameof(missingWindows));
@@ -426,11 +433,78 @@ namespace ExplorerTabs.App
             reopen.Enabled = MenuIdle && closedTabs.Count > 0 && controller.Sessions.Count < 100;
             reopen.ToolTipText = "按关闭顺序逐个恢复最近的标签窗口目录与名称；最多保留 20 项可恢复记录。";
             ShowShortcut(reopen, ShortcutChord(HostCommand.ReopenTab));
+            var recent = menu.Items.Add("最近打开的窗口…", null, (_, __) => QueueUi(() => { ShowRecentWindowsDialog(); return Task.CompletedTask; }));
+            recent.Enabled = MenuIdle && recentWindows.Entries.Count > 0 && controller.Sessions.Count < 100;
+            recent.ToolTipText = "按最近打开时间倒序列出成功打开过的窗口目录，勾选后批量追加恢复为新标签；最多保留 100 条本地历史。";
             menu.Items.Add(new ToolStripSeparator());
             var clear = menu.Items.Add("清除上次窗口记录", null, (_, __) => QueueMenuAction(ClearSavedSession));
             clear.Enabled = MenuIdle && library.LastSession != null && libraryStore != null;
             clear.ToolTipText = "只清除恢复快照，不关闭标签、不删除收藏或标签组；开启自动保存后，后续标签变化可能再次保存快照。";
+            menu.Items.Add(new ToolStripSeparator());
+            var logs = menu.Items.Add("打开日志文件夹", null, (_, __) => QueueMenuAction(OpenLogFolder));
+            logs.Enabled = MenuIdle;
+            logs.ToolTipText = "打开 host.log / crash.log 所在文件夹，便于排查异常退出；不影响任何标签窗口。";
             return menu;
+        }
+        private void RecordTabRecent(WindowSession session, string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory)) return;
+            string? alias = session.CustomTitle;
+            string key = directory + "\n" + (alias ?? "");
+            if (recentRecorded.TryGetValue(session, out var last) && last == key) return;
+            recentRecorded[session] = key;
+            RecordRecentWindow(directory, alias);
+        }
+        private void RecordRecentWindow(string directory, string? alias)
+        {
+            try
+            {
+                var copy = recentWindows.Copy();
+                RecentWindowHistory.Record(copy, directory, alias, DateTime.UtcNow);
+                recentWindows = copy;
+                if (recentWindowStore == null) return;
+                recentWindowStore.Save(copy);
+                recentSaveFailureLogged = false;
+            }
+            catch (Exception error)
+            {
+                if (!recentSaveFailureLogged)
+                {
+                    recentSaveFailureLogged = true;
+                    log.Write("Recent window history not updated; original file preserved", error);
+                }
+            }
+        }
+        private void ShowRecentWindowsDialog()
+        {
+            if (!MenuIdle || recentWindows.Entries.Count == 0) return;
+            var entries = recentWindows.Entries.Select(e => e.Copy()).ToArray();
+            int slots = Math.Max(0, 100 - controller.Sessions.Count);
+            IReadOnlyList<RecentWindowEntry> selected;
+            using (EnterModal())
+            using (var dialog = new RecentWindowsDialog(entries, slots))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                selected = dialog.SelectedEntries.Select(e => e.Copy()).ToArray();
+            }
+            if (selected.Count == 0) return;
+            var workspace = new SavedWorkspace
+            {
+                Name = "最近打开的窗口",
+                Tabs = selected.Select(e => new WorkspaceTab { Directory = e.Directory, Alias = e.Alias }).ToList(),
+                ActiveIndex = 0
+            };
+            QueueUi(() => OpenWorkspaceAsync(workspace));
+        }
+        private void OpenLogFolder()
+        {
+            RunSafely("无法打开日志文件夹", () =>
+            {
+                string? folder = Path.GetDirectoryName(log.FilePath);
+                if (string.IsNullOrEmpty(folder)) return;
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"");
+            });
         }
         private void ClearSavedSession()
         {

@@ -86,6 +86,9 @@ namespace ExplorerTabs.App
             menu.Items.Add(new ToolStripSeparator());
             var about = menu.Items.Add("关于…", null, (_, __) => QueueMenuAction(ShowAbout));
             about.Enabled = !closing && !exitPreparing && !disposingUi;
+            var logs = menu.Items.Add("打开日志文件夹", null, (_, __) => QueueMenuAction(OpenLogFolder));
+            logs.Enabled = !closing && !exitPreparing && !disposingUi;
+            logs.ToolTipText = "打开 host.log / crash.log 所在文件夹，便于排查异常退出。";
             // Exit actions stay in their own group at the very bottom.
             menu.Items.Add(new ToolStripSeparator());
             AddExitMenuItems(menu);

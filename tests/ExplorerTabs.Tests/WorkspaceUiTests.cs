@@ -144,6 +144,7 @@ namespace ExplorerTabs.Tests
                 ResponsivenessUiTests(directory);
                 MenuLifetimeTests(directory);
                 MenuConsistencyTests(directory);
+                RecentWindowsUiTests(directory);
                 LayoutAndDialogTests(directory);
                 HoverCloseTest(directory);
                 CloseFocusTests(directory);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using ExplorerTabs.Core;
 
@@ -59,6 +61,7 @@ namespace ExplorerTabs.App
                 }
                 MainForm? form = null;
                 bool messageLoopStarted = false;
+                bool cleanExit = false;
                 try
                 {
                     // Match the first existing Explorer's context. Every attach still validates its own context.
@@ -66,8 +69,16 @@ namespace ExplorerTabs.App
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
                     Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                    AttachCrashHandlers(stateDirectory, log);
+                    bool previousAbnormal = CheckPreviousRunAbnormal(stateDirectory, log);
+                    WriteRunMarker(stateDirectory, log);
+                    if (previousAbnormal)
+                    {
+                        log.Write("Previous run ended without a clean shutdown marker; see host.log / crash.log");
+                        WriteCrashReport(stateDirectory, log, "Previous run ended without a clean shutdown marker (no fatal exception captured).", null);
+                    }
                     var journal = new RecoveryJournal(Path.Combine(stateDirectory, "recovery.json"));
-                    if (!RecoverBeforeStartup(journal, log, out var startupReport)) return 1;
+                    if (!RecoverBeforeStartup(journal, log, out var startupReport)) { cleanExit = true; return 1; }
                     IAppSettingsStore? preferences = new AppSettingsStore(Path.Combine(stateDirectory, "settings.json"));
                     var settings = new AppSettings();
                     try { settings = preferences.Read() ?? settings; }
@@ -92,9 +103,28 @@ namespace ExplorerTabs.App
                     }
                     if (startupReport != null) form.ConfigureStartupRecovery(startupReport.Missing.Count);
                     form.ConfigureLibrary(workspaceStore, workspace);
+                    IRecentWindowStore? recentStore = new RecentWindowStore(Path.Combine(stateDirectory, "recent-windows.json"));
+                    var recentHistory = new RecentWindowHistory();
+                    try { recentHistory = recentStore.Read() ?? recentHistory; }
+                    catch (Exception error)
+                    {
+                        log.Write("Recent window history invalid/unreadable; original preserved, history persistence disabled", error);
+                        recentStore = null;
+                    }
+                    form.ConfigureRecentWindows(recentStore, recentHistory);
+                    if (previousAbnormal)
+                    {
+                        log.Write("Showing previous abnormal exit notice.");
+                        MessageBox.Show(
+                            "上次 ExplorerTabs 未正常退出（可能崩溃或被强制结束）。\n\n" +
+                            "日志：" + log.FilePath + "\n崩溃报告：" + CrashLogPath(stateDirectory) + "\n\n" +
+                            "重新打开后可在“窗口记录与恢复 → 最近打开的窗口…”中勾选之前的窗口目录恢复。",
+                            "ExplorerTabs 异常退出", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
                     Application.ThreadException += (_, e) =>
                     {
                         log.Write("Unhandled UI exception", e.Exception);
+                        WriteCrashReport(stateDirectory, log, "UI thread exception (handled; host continues).", e.Exception);
                         form.ReportError("发生异常，程序未退出。请先分离所有窗口。", e.Exception);
                     };
                     // A second launch wakes this listener instead of showing the old "already
@@ -131,17 +161,24 @@ namespace ExplorerTabs.App
                             stopListening.Set(); showEvent.Set(); listener.Join(1500);
                         }
                     }
+                    cleanExit = true;
                     return 0;
                 }
                 catch (Exception error)
                 {
                     log.Write(messageLoopStarted ? "Run failed" : "Startup failed", error);
+                    WriteCrashReport(stateDirectory, log, messageLoopStarted ? "Run failed (caught exception)." : "Startup failed (caught exception).", error);
                     // This is only a best effort, not a crash recovery guarantee.
                     form?.EmergencyDetach();
                     MessageBox.Show(error.Message + "\n日志：" + log.FilePath, messageLoopStarted ? "ExplorerTabs 运行异常" : "ExplorerTabs 启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    cleanExit = true;
                     return 1;
                 }
-                finally { mutex.ReleaseMutex(); }
+                finally
+                {
+                    if (cleanExit) ClearRunMarker(stateDirectory);
+                    mutex.ReleaseMutex();
+                }
             }
         }
 
@@ -248,6 +285,136 @@ namespace ExplorerTabs.App
             if (report.Errors.Count > 0)
                 details += "\n\n以下窗口恢复失败，记录已保留。请不要删除恢复日志：\n" + string.Join("\n", report.Errors);
             return details;
+        }
+
+        private static void AttachCrashHandlers(string stateDirectory, AppLog log)
+        {
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                string header = "Fatal unhandled exception; terminating=" + e.IsTerminating;
+                var error = e.ExceptionObject as Exception;
+                try
+                {
+                    log.Write(header, error);
+                    if (error == null) log.Write("Unhandled exception object: " + e.ExceptionObject);
+                }
+                catch { }
+                WriteCrashReport(stateDirectory, log, header, error ?? new Exception(e.ExceptionObject?.ToString() ?? "Unknown exception object"));
+            };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                try { log.Write("Unobserved task exception", e.Exception); } catch { }
+                e.SetObserved();
+            };
+        }
+
+        private static string CrashLogPath(string stateDirectory) => Path.Combine(stateDirectory, "crash.log");
+
+        private static string RunMarkerPath(string stateDirectory) => Path.Combine(stateDirectory, "running.state");
+
+        private static bool CheckPreviousRunAbnormal(string stateDirectory, AppLog log)
+        {
+            string marker = RunMarkerPath(stateDirectory);
+            try
+            {
+                if (!File.Exists(marker)) return false;
+                var lines = File.ReadAllLines(marker);
+                if (lines.Length < 2 || !int.TryParse(lines[0], out int pid) || !long.TryParse(lines[1], out long ticks))
+                {
+                    log.Write("Previous run marker is malformed; treating previous exit as abnormal");
+                    return true;
+                }
+                try
+                {
+                    using (var process = Process.GetProcessById(pid))
+                    {
+                        if (process.HasExited) return true;
+                        return process.StartTime.ToUniversalTime().Ticks != ticks;
+                    }
+                }
+                catch (ArgumentException) { return true; }
+                catch (InvalidOperationException) { return true; }
+                catch (System.ComponentModel.Win32Exception) { return false; } // Unknown process state: avoid a false alarm.
+            }
+            catch (Exception error)
+            {
+                log.Write("Previous run marker could not be read", error);
+                return false;
+            }
+        }
+
+        private static void WriteRunMarker(string stateDirectory, AppLog log)
+        {
+            try
+            {
+                Directory.CreateDirectory(stateDirectory);
+                using (var process = Process.GetCurrentProcess())
+                    File.WriteAllLines(RunMarkerPath(stateDirectory),
+                        new[] { process.Id.ToString(), process.StartTime.ToUniversalTime().Ticks.ToString() }, new UTF8Encoding(false));
+            }
+            catch (Exception error) { log.Write("Run marker could not be written", error); }
+        }
+
+        private static void ClearRunMarker(string stateDirectory)
+        {
+            try
+            {
+                string marker = RunMarkerPath(stateDirectory);
+                if (File.Exists(marker)) File.Delete(marker);
+            }
+            catch { }
+        }
+
+        private static void WriteCrashReport(string stateDirectory, AppLog log, string header, Exception? error)
+        {
+            try
+            {
+                var text = new StringBuilder();
+                text.AppendLine("==== " + DateTimeOffset.Now.ToString("O") + " ====");
+                text.AppendLine(header);
+                if (error != null) text.AppendLine(error.ToString());
+                try
+                {
+                    if (File.Exists(log.FilePath))
+                    {
+                        text.AppendLine("---- host.log tail ----");
+                        text.AppendLine(ReadLogTail(log.FilePath, 80));
+                    }
+                }
+                catch { }
+                string path = CrashLogPath(stateDirectory);
+                Directory.CreateDirectory(stateDirectory);
+                if (File.Exists(path) && new FileInfo(path).Length > 1024 * 1024)
+                {
+                    string previous = path + ".old";
+                    if (File.Exists(previous)) File.Delete(previous);
+                    File.Move(path, previous);
+                }
+                using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.Write(text.ToString());
+                    writer.Flush();
+                    stream.Flush(true);
+                }
+            }
+            catch { /* Crash diagnostics must never mask the original failure. */ }
+        }
+
+        private static string ReadLogTail(string path, int maxLines)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                var lines = new Queue<string>();
+                string? line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (lines.Count == maxLines) lines.Dequeue();
+                    lines.Enqueue(line);
+                }
+                return string.Join(Environment.NewLine, lines);
+            }
         }
     }
 }

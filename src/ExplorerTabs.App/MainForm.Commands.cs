@@ -92,7 +92,7 @@ namespace ExplorerTabs.App
                         if (closedTabs.Count >= 20) { var recent = closedTabs.Take(19).Reverse().ToArray(); closedTabs.Clear(); foreach (var item in recent) closedTabs.Push(item); }
                         closedTabs.Push(entry); pendingClosed.Remove(session);
                     }
-                    directoryCache.Remove(session); MarkWorkspaceChanged();
+                    directoryCache.Remove(session); recentRecorded.Remove(session); MarkWorkspaceChanged();
                 }
                 else if (session.State == SessionState.Attached && session.CloseRequestedUtc != null && DateTime.UtcNow - session.CloseRequestedUtc.Value > TimeSpan.FromSeconds(6))
                 {

@@ -202,6 +202,8 @@ namespace ExplorerTabs.Tests
             DiagnosticArchiveTests();
             PresentationSnapshotTests();
             TabManagementTests();
+            RecentWindowHistoryTests();
+            CrashDiagnosticTests();
         }
 
         private static void TabManagementTests()

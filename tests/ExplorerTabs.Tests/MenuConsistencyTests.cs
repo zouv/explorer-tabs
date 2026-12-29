@@ -190,8 +190,8 @@ namespace ExplorerTabs.Tests
                 }
                 using (var app = MakeMenu(form, "CreateAppMenu"))
                     Check(app.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).SequenceEqual(
-                        new[] { "设置…", "关于…", "退出并保留窗口", "关闭所有标签并退出" }),
-                        "app menu keeps settings and about above the two exit actions at the bottom");
+                        new[] { "设置…", "关于…", "打开日志文件夹", "退出并保留窗口", "关闭所有标签并退出" }),
+                        "app menu keeps settings, about and log folder above the two exit actions at the bottom");
                 UiField<Stack<WorkspaceTab>>(form, "closedTabs").Push(new WorkspaceTab { Directory = @"C:\Closed" });
                 for (int i = host.Sessions.Count; i < 100; i++) { api.Alive.Add(1000 + i); Add(host, 1000 + i); }
                 using (var menu = MakeMenu(form, "CreateLibraryMenu"))
